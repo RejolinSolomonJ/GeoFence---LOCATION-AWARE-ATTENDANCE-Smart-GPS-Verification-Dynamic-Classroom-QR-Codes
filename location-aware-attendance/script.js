@@ -29,6 +29,90 @@ const CONFIG = (typeof COLLEGE_CONFIG !== 'undefined') ? COLLEGE_CONFIG : {
             roomNumber: "Room 08",
             allowedRadiusMeters: 45,
             qrSecretToken: "SLOTA-MC-1008"
+        },
+        {
+            slotId: "SLOT-B",
+            slotLabel: "Slot B (09:30 AM - 10:30 AM)",
+            subjectCode: "CS8602",
+            subjectName: "Cloud Computing & DevOps",
+            classroomId: "T16-F10-R12",
+            building: "Tower 16",
+            floor: "10th Floor",
+            roomNumber: "Room 12",
+            allowedRadiusMeters: 45,
+            qrSecretToken: "SLOTB-CC-1012"
+        },
+        {
+            slotId: "SLOT-C",
+            slotLabel: "Slot C (11:00 AM - 12:00 PM)",
+            subjectCode: "CS8603",
+            subjectName: "Artificial Intelligence & Data Science",
+            classroomId: "T16-F09-R04",
+            building: "Tower 16",
+            floor: "9th Floor",
+            roomNumber: "Room 04",
+            allowedRadiusMeters: 45,
+            qrSecretToken: "SLOTC-AI-0904"
+        },
+        {
+            slotId: "SLOT-D",
+            slotLabel: "Slot D (01:30 PM - 02:30 PM)",
+            subjectCode: "CS8604",
+            subjectName: "Internet of Things & Embedded Systems",
+            classroomId: "T16-F08-R02",
+            building: "Tower 16",
+            floor: "8th Floor",
+            roomNumber: "Room 02",
+            allowedRadiusMeters: 45,
+            qrSecretToken: "SLOTD-IOT-0802"
+        },
+        {
+            slotId: "SLOT-E",
+            slotLabel: "Slot E (02:30 PM - 03:30 PM)",
+            subjectCode: "CS8605",
+            subjectName: "Cybersecurity & Cryptography",
+            classroomId: "T16-F07-R06",
+            building: "Tower 16",
+            floor: "7th Floor",
+            roomNumber: "Room 06",
+            allowedRadiusMeters: 45,
+            qrSecretToken: "SLOTE-CS-0706"
+        },
+        {
+            slotId: "SLOT-F",
+            slotLabel: "Slot F (03:30 PM - 04:30 PM)",
+            subjectCode: "CS8606",
+            subjectName: "Full Stack Web Technologies",
+            classroomId: "T16-F06-R15",
+            building: "Tower 16",
+            floor: "6th Floor",
+            roomNumber: "Room 15",
+            allowedRadiusMeters: 45,
+            qrSecretToken: "SLOTF-WT-0615"
+        },
+        {
+            slotId: "SLOT-G",
+            slotLabel: "Slot G (08:30 AM - 10:30 AM - Lab)",
+            subjectCode: "CS8611",
+            subjectName: "Machine Learning & AI Research Lab",
+            classroomId: "T16-F11-L01",
+            building: "Tower 16",
+            floor: "11th Floor",
+            roomNumber: "Advanced Computing Lab 01",
+            allowedRadiusMeters: 45,
+            qrSecretToken: "SLOTG-ML-1101"
+        },
+        {
+            slotId: "SLOT-H",
+            slotLabel: "Slot H (11:00 AM - 12:30 PM - Seminar)",
+            subjectCode: "CS8612",
+            subjectName: "Distributed Systems & Blockchain",
+            classroomId: "T16-F05-SH01",
+            building: "Tower 16",
+            floor: "5th Floor",
+            roomNumber: "Smart Seminar Hall 01",
+            allowedRadiusMeters: 45,
+            qrSecretToken: "SLOTH-BC-0501"
         }
     ],
     totalAcademicWorkingDays: 90
@@ -68,6 +152,7 @@ const DOM = {
     tabStudentLogin: document.getElementById('tabStudentLogin'),
     tabFacultyLogin: document.getElementById('tabFacultyLogin'),
     studentLoginForm: document.getElementById('studentLoginForm'),
+    studentSlotLoginSelect: document.getElementById('studentSlotLoginSelect'),
     facultyLoginForm: document.getElementById('facultyLoginForm'),
     studentNameInput: document.getElementById('studentNameInput'),
     studentRollInput: document.getElementById('studentRollInput'),
@@ -142,6 +227,18 @@ const DOM = {
     metaBuilding: document.getElementById('metaBuilding'),
     metaFloor: document.getElementById('metaFloor'),
     metaRoom: document.getElementById('metaRoom'),
+    studentCurrentFloorSelect: document.getElementById('studentCurrentFloorSelect'),
+    currentFloorBadge: document.getElementById('currentFloorBadge'),
+    floorSensorStatusText: document.getElementById('floorSensorStatusText'),
+    floorApTag: document.getElementById('floorApTag'),
+    floorAltTag: document.getElementById('floorAltTag'),
+    floorMatchTag: document.getElementById('floorMatchTag'),
+    floorMatchText: document.getElementById('floorMatchText'),
+    dispTargetFloor: document.getElementById('dispTargetFloor'),
+    dispStudentFloor: document.getElementById('dispStudentFloor'),
+    sidebarOverlay: document.getElementById('sidebarOverlay'),
+    facultyMobileToggle: document.querySelector('.mobile-toggle-faculty'),
+    facultySidebar: document.querySelector('.faculty-sidebar'),
     verifyLocationBtn: document.getElementById('verifyLocationBtn'),
     verifyBtnSpinner: document.getElementById('verifyBtnSpinner'),
     verifyBtnIcon: document.getElementById('verifyBtnIcon'),
@@ -184,10 +281,66 @@ document.addEventListener('DOMContentLoaded', () => {
     // Set Default Active Slot (Slot A - T16-F10-R08)
     activeSlot = CONFIG.slots[0];
 
+    populateLoginSlotSelector();
+    initStudentFloor();
     updateDateDisplays();
     setupEventListeners();
     checkActiveSession();
 });
+
+function initStudentFloor() {
+    const savedFloor = localStorage.getItem('geo_attendance_student_floor') || '10';
+    if (DOM.studentCurrentFloorSelect) {
+        DOM.studentCurrentFloorSelect.value = savedFloor;
+    }
+    handleStudentFloorChange(false);
+}
+
+function handleStudentFloorChange(reset = true) {
+    if (!DOM.studentCurrentFloorSelect) return;
+    const floor = parseInt(DOM.studentCurrentFloorSelect.value, 10);
+    const altitude = (20.0 + (floor * 3.5)).toFixed(1);
+    const apName = `SEC-T16-AP-F${floor < 10 ? '0' + floor : floor}`;
+
+    if (DOM.currentFloorBadge) DOM.currentFloorBadge.textContent = `${floor}th Floor`;
+    if (DOM.floorAltTag) DOM.floorAltTag.textContent = `Elevation: ${altitude}m`;
+    if (DOM.floorApTag) DOM.floorApTag.textContent = `AP: ${apName}`;
+    if (DOM.dispStudentFloor) DOM.dispStudentFloor.textContent = `${floor}th Floor (~${altitude}m)`;
+
+    localStorage.setItem('geo_attendance_student_floor', floor.toString());
+
+    checkFloorMatchUI();
+    if (reset) {
+        resetStudentVerificationUI();
+    }
+}
+
+function checkFloorMatchUI() {
+    if (!DOM.studentCurrentFloorSelect || !activeSlot) return;
+    const studentFloor = parseInt(DOM.studentCurrentFloorSelect.value, 10);
+    const targetFloor = activeSlot.floorNumber || 10;
+
+    if (DOM.floorMatchTag && DOM.floorMatchText) {
+        if (studentFloor === targetFloor) {
+            DOM.floorMatchTag.className = 'beacon-tag beacon-tag-match';
+            DOM.floorMatchText.innerHTML = `<i class="fas fa-check-circle text-green"></i> Matches Class Floor (${activeSlot.floor})`;
+        } else {
+            DOM.floorMatchTag.className = 'beacon-tag beacon-tag-mismatch';
+            DOM.floorMatchText.innerHTML = `<i class="fas fa-exclamation-triangle text-amber"></i> Mismatch: Class is ${activeSlot.floor}`;
+        }
+    }
+}
+
+function populateLoginSlotSelector() {
+    if (!DOM.studentSlotLoginSelect) return;
+    DOM.studentSlotLoginSelect.innerHTML = '';
+    CONFIG.slots.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s.slotId;
+        opt.textContent = `${s.slotId}: ${s.subjectName} (${s.classroomId} • ${s.floor} - ${s.roomNumber})`;
+        DOM.studentSlotLoginSelect.appendChild(opt);
+    });
+}
 
 function updateDateDisplays() {
     const today = new Date();
@@ -240,9 +393,45 @@ function setupEventListeners() {
     DOM.facultyLogoutBtn.addEventListener('click', handleFacultyLogout);
     DOM.facultyLogoutBtnTop.addEventListener('click', handleFacultyLogout);
 
-    // Mobile Sidebar Toggle
+    // Mobile Sidebar Toggles & Overlay
+    const closeAllMobileSidebars = () => {
+        if (DOM.sidebar) DOM.sidebar.classList.remove('open');
+        if (DOM.facultySidebar) DOM.facultySidebar.classList.remove('open');
+        if (DOM.sidebarOverlay) DOM.sidebarOverlay.classList.add('hidden');
+    };
+
     if (DOM.mobileMenuBtn) {
-        DOM.mobileMenuBtn.addEventListener('click', () => DOM.sidebar.classList.toggle('open'));
+        DOM.mobileMenuBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            DOM.sidebar.classList.toggle('open');
+            if (DOM.sidebarOverlay) DOM.sidebarOverlay.classList.toggle('hidden', !DOM.sidebar.classList.contains('open'));
+        });
+    }
+
+    if (DOM.facultyMobileToggle && DOM.facultySidebar) {
+        DOM.facultyMobileToggle.addEventListener('click', (e) => {
+            e.stopPropagation();
+            DOM.facultySidebar.classList.toggle('open');
+            if (DOM.sidebarOverlay) DOM.sidebarOverlay.classList.toggle('hidden', !DOM.facultySidebar.classList.contains('open'));
+        });
+    }
+
+    if (DOM.sidebarOverlay) {
+        DOM.sidebarOverlay.addEventListener('click', closeAllMobileSidebars);
+    }
+
+    // Close mobile sidebars on nav link click
+    document.querySelectorAll('.sidebar-nav a').forEach(link => {
+        link.addEventListener('click', () => {
+            if (window.innerWidth <= 991) {
+                closeAllMobileSidebars();
+            }
+        });
+    });
+
+    // Floor Selector Listener
+    if (DOM.studentCurrentFloorSelect) {
+        DOM.studentCurrentFloorSelect.addEventListener('change', () => handleStudentFloorChange(true));
     }
 
     // Faculty Controls
@@ -256,6 +445,13 @@ function setupEventListeners() {
     DOM.studentSlotSelect.addEventListener('change', (e) => {
         const slot = CONFIG.slots.find(s => s.slotId === e.target.value);
         if (slot) {
+            if (currentStudent) {
+                currentStudent.selectedSlotId = slot.slotId;
+                localStorage.setItem(STORAGE_KEYS.STUDENT_USER, JSON.stringify(currentStudent));
+            }
+            if (DOM.studentSlotLoginSelect) {
+                DOM.studentSlotLoginSelect.value = slot.slotId;
+            }
             setStudentActiveSlot(slot);
             resetStudentVerificationUI();
         }
@@ -292,6 +488,7 @@ function switchLoginTab(role) {
 }
 
 function handleStudentLogin() {
+    const slotId = DOM.studentSlotLoginSelect ? DOM.studentSlotLoginSelect.value : CONFIG.slots[0].slotId;
     const name = DOM.studentNameInput.value.trim();
     const roll = DOM.studentRollInput.value.trim().toUpperCase();
 
@@ -301,10 +498,18 @@ function handleStudentLogin() {
     }
     DOM.studentLoginErrorMsg.classList.add('hidden');
 
-    currentStudent = { name, roll, loginTime: new Date().toISOString() };
+    const chosenSlot = CONFIG.slots.find(s => s.slotId === slotId) || CONFIG.slots[0];
+    activeSlot = chosenSlot;
+
+    currentStudent = { 
+        name, 
+        roll, 
+        selectedSlotId: chosenSlot.slotId, 
+        loginTime: new Date().toISOString() 
+    };
     localStorage.setItem(STORAGE_KEYS.STUDENT_USER, JSON.stringify(currentStudent));
 
-    showToast(`Welcome, ${currentStudent.name}!`, 'success');
+    showToast(`Welcome, ${currentStudent.name}! (${chosenSlot.slotId} • ${chosenSlot.classroomId})`, 'success');
     showStudentDashboard();
 }
 
@@ -345,6 +550,7 @@ function showLogin() {
     DOM.loginSection.classList.remove('hidden');
     DOM.dashboardSection.classList.add('hidden');
     DOM.facultyDashboardSection.classList.add('hidden');
+    populateLoginSlotSelector();
 }
 
 // =============================================================================
@@ -558,13 +764,17 @@ function initStudentSlotSelector() {
     CONFIG.slots.forEach(s => {
         const opt = document.createElement('option');
         opt.value = s.slotId;
-        opt.textContent = `${s.slotId}: ${s.subjectName} (${s.classroomId})`;
+        opt.textContent = `${s.slotId}: ${s.subjectName} (${s.classroomId} • ${s.floor})`;
         DOM.studentSlotSelect.appendChild(opt);
     });
 
-    // Default to Slot A
-    DOM.studentSlotSelect.value = CONFIG.slots[0].slotId;
-    setStudentActiveSlot(CONFIG.slots[0]);
+    // Default to student's chosen slot if available, else activeSlot, else first slot
+    const targetSlot = (currentStudent && currentStudent.selectedSlotId)
+        ? (CONFIG.slots.find(s => s.slotId === currentStudent.selectedSlotId) || CONFIG.slots[0])
+        : (activeSlot || CONFIG.slots[0]);
+
+    DOM.studentSlotSelect.value = targetSlot.slotId;
+    setStudentActiveSlot(targetSlot);
 }
 
 function setStudentActiveSlot(slot) {
@@ -576,6 +786,9 @@ function setStudentActiveSlot(slot) {
     DOM.metaRoom.textContent = slot.roomNumber;
     DOM.confRadiusDisplay.textContent = slot.allowedRadiusMeters;
     if (DOM.legendRadiusDisplay) DOM.legendRadiusDisplay.textContent = `${slot.allowedRadiusMeters}m Allowed Boundary`;
+    if (DOM.dispTargetFloor) DOM.dispTargetFloor.textContent = `${slot.floor} (${slot.expectedAltitude || 55.0}m)`;
+
+    checkFloorMatchUI();
 
     // Update map circle boundary
     if (map && geofenceCircle) {
@@ -627,26 +840,59 @@ function onTowerGpsSuccess(position) {
     updateMapStudentMarker(lat, lng, accuracy);
 
     if (dist <= activeSlot.allowedRadiusMeters) {
-        // GPS Inside Tower 16
+        // Horizontal GPS Inside Tower 16
+        const studentFloor = DOM.studentCurrentFloorSelect ? parseInt(DOM.studentCurrentFloorSelect.value, 10) : 10;
+        const targetFloor = activeSlot.floorNumber || 10;
+
+        // Check Vertical Geofence (Floor Level Matching)
+        if (studentFloor !== targetFloor) {
+            isGpsVerified = false;
+            DOM.dispVerificationBadge.textContent = 'REJECTED: WRONG FLOOR';
+            DOM.dispVerificationBadge.className = 'status-pill status-pill-outside';
+
+            DOM.statLocationStatus.textContent = 'Floor Mismatch!';
+            DOM.statLocationStatus.className = 'stat-value text-red';
+            DOM.statDistanceNote.textContent = `You: ${studentFloor}th Fl | Class: ${activeSlot.floor}`;
+
+            DOM.locStatusIconBox.className = 'stat-icon icon-amber';
+            DOM.locStatusIcon.className = 'fas fa-exclamation-triangle';
+
+            DOM.openQrScannerBtn.disabled = true;
+
+            const studentFloorName = `${studentFloor}th Floor`;
+            const targetFloorName = activeSlot.floor;
+
+            setAlert(
+                'Vertical Geofence Rejection: Floor Mismatch!',
+                `❌ Location Check Rejected: You are currently detected on the ${studentFloorName} (Tower 16), but ${activeSlot.subjectName} (${activeSlot.slotId}) is scheduled on the ${targetFloorName} in classroom ${activeSlot.classroomId}.\n\nTower 16 3D Geofence requires you to be physically on the ${targetFloorName} to scan the classroom QR code and mark attendance. Please proceed to ${targetFloorName}.`,
+                'alert-danger'
+            );
+
+            showToast(`Floor Mismatch! You are on ${studentFloorName}, class is on ${targetFloorName}`, 'error');
+            return;
+        }
+
+        // Both Horizontal GPS AND Floor level match!
         isGpsVerified = true;
-        DOM.dispVerificationBadge.textContent = 'GPS VERIFIED';
+        DOM.dispVerificationBadge.textContent = `GPS & FL ${studentFloor} VERIFIED`;
         DOM.dispVerificationBadge.className = 'status-pill status-pill-verified';
 
-        DOM.statLocationStatus.textContent = 'Inside Tower 16';
+        DOM.statLocationStatus.textContent = `Inside T16 (Floor ${studentFloor})`;
         DOM.statLocationStatus.className = 'stat-value text-green';
-        DOM.statDistanceNote.textContent = `${dist.toFixed(1)}m from center (≤${activeSlot.allowedRadiusMeters}m)`;
+        DOM.statDistanceNote.textContent = `${dist.toFixed(1)}m from center • Floor Verified`;
 
         DOM.locStatusIconBox.className = 'stat-icon icon-green';
         DOM.locStatusIcon.className = 'fas fa-check-circle';
 
+        DOM.openQrScannerBtn.disabled = false;
+
         setAlert(
-            `Step 1 Passed: Tower 16 GPS Verified!`,
-            `Physical location confirmed (${dist.toFixed(1)}m away). Now proceed to Step 2: Click "Scan Classroom QR Code" to scan the code projected in ${activeSlot.classroomId}.`,
+            `Step 1 Passed: Tower 16 & Floor ${studentFloor} Verified!`,
+            `Physical location and elevation confirmed (${dist.toFixed(1)}m away on ${activeSlot.floor}). Now proceed to Step 2: Scan the classroom QR code in ${activeSlot.classroomId}.`,
             'alert-success'
         );
 
-        DOM.openQrScannerBtn.disabled = false;
-        showToast('GPS Verified! Now scan the classroom QR code.', 'success');
+        showToast(`Tower 16 GPS & Floor ${studentFloor} Verified!`, 'success');
 
     } else {
         // Outside Tower 16
@@ -767,6 +1013,19 @@ function handleManualQrSubmit() {
 
 // Quick simulation demo for viva
 function autoScanActiveQrDemo() {
+    const studentFloor = DOM.studentCurrentFloorSelect ? parseInt(DOM.studentCurrentFloorSelect.value, 10) : 10;
+    const targetFloor = activeSlot.floorNumber || 10;
+
+    if (studentFloor !== targetFloor) {
+        showToast(`Floor Mismatch! You are on Floor ${studentFloor}, but class is on ${activeSlot.floor}.`, 'error');
+        setAlert(
+            'Floor Mismatch Violation',
+            `Cannot mark attendance: You are currently on Floor ${studentFloor}, but ${activeSlot.subjectName} is in ${activeSlot.classroomId} on the ${activeSlot.floor}. You must be on the ${activeSlot.floor}!`,
+            'alert-danger'
+        );
+        return;
+    }
+
     if (!isGpsVerified) {
         showToast('Please click "1. Verify Tower 16 GPS" first!', 'error');
         return;
@@ -785,6 +1044,18 @@ function autoScanActiveQrDemo() {
 function validateAndRecordAttendance(scannedText) {
     if (!currentStudent) {
         showToast('Please log in first', 'error');
+        return;
+    }
+
+    const studentFloor = DOM.studentCurrentFloorSelect ? parseInt(DOM.studentCurrentFloorSelect.value, 10) : 10;
+    const targetFloor = activeSlot.floorNumber || 10;
+    if (studentFloor !== targetFloor) {
+        setAlert(
+            'Floor Level Security Violation',
+            `Security Check Failed: You cannot mark attendance for ${activeSlot.classroomId} (${activeSlot.floor}) while located on the ${studentFloor}th Floor!`,
+            'alert-danger'
+        );
+        showToast(`Attendance rejected: Wrong floor (${studentFloor} vs ${targetFloor})!`, 'error');
         return;
     }
 

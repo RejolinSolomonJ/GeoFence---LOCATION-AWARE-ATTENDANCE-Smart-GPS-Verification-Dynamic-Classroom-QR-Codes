@@ -17,9 +17,12 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
     <!-- Application CSS -->
-    <link rel="stylesheet" href="style.css?v=4">
+    <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
+
+    <!-- Mobile Drawer Overlay Backdrop -->
+    <div id="sidebarOverlay" class="sidebar-overlay hidden"></div>
 
     <!-- Notification Toast Container -->
     <div id="toastNotification" class="toast hidden">
@@ -53,6 +56,15 @@
 
             <!-- 1. Student Login Form -->
             <form id="studentLoginForm" class="auth-form" onsubmit="return false;">
+                <div class="form-group">
+                    <label for="studentSlotLoginSelect">
+                        <i class="fas fa-calendar-check"></i> Select Lecture Slot & Classroom
+                    </label>
+                    <select id="studentSlotLoginSelect" class="classroom-dropdown" required>
+                        <!-- Populated dynamically from configuration -->
+                    </select>
+                </div>
+
                 <div class="form-group">
                     <label for="studentNameInput">
                         <i class="fas fa-user"></i> Student Full Name
@@ -502,6 +514,44 @@
                             </div>
                         </div>
 
+                        <!-- Indoor Floor Sensor & Vertical Geofence Card -->
+                        <div class="indoor-floor-card">
+                            <div class="indoor-floor-header">
+                                <div class="sensor-title-wrap">
+                                    <i class="fas fa-layer-group text-primary"></i>
+                                    <div>
+                                        <h4 class="sensor-title">Indoor Vertical Geofence (Floor & Elevation)</h4>
+                                        <p class="sensor-sub" id="floorSensorStatusText">Multi-Story Positioning Active &bull; Tower 16</p>
+                                    </div>
+                                </div>
+                                <div class="floor-device-pill" id="deviceFloorPill">
+                                    <i class="fas fa-street-view"></i> You Are On: <strong id="currentFloorBadge">10th Floor</strong>
+                                </div>
+                            </div>
+
+                            <div class="indoor-floor-body">
+                                <div class="floor-select-group">
+                                    <label for="studentCurrentFloorSelect">
+                                        <i class="fas fa-building"></i> Current Device / Physical Floor:
+                                    </label>
+                                    <select id="studentCurrentFloorSelect" class="classroom-dropdown">
+                                        <option value="10" selected>10th Floor (Altitude: ~55.0m &bull; Room 08 / 12)</option>
+                                        <option value="9">9th Floor (Altitude: ~51.5m &bull; Room 04)</option>
+                                        <option value="8">8th Floor (Altitude: ~48.0m &bull; Room 02)</option>
+                                        <option value="7">7th Floor (Altitude: ~44.5m &bull; Room 06)</option>
+                                        <option value="6">6th Floor (Altitude: ~41.0m &bull; Room 15)</option>
+                                        <option value="5">5th Floor (Altitude: ~37.5m &bull; Seminar Hall 01)</option>
+                                        <option value="11">11th Floor (Altitude: ~58.5m &bull; AI Research Lab)</option>
+                                    </select>
+                                </div>
+                                <div class="floor-beacon-tags">
+                                    <span class="beacon-tag"><i class="fas fa-wifi"></i> <strong id="floorApTag">AP: SEC-T16-AP-F10</strong></span>
+                                    <span class="beacon-tag"><i class="fas fa-mountain"></i> <strong id="floorAltTag">Elevation: 55.0m</strong></span>
+                                    <span class="beacon-tag" id="floorMatchTag"><i class="fas fa-check-circle text-green"></i> <strong id="floorMatchText">Floor Match: Ready</strong></span>
+                                </div>
+                            </div>
+                        </div>
+
                         <!-- Action Buttons: GPS First & QR Scanner -->
                         <div class="action-buttons-wrapper">
                             <button id="verifyLocationBtn" class="btn btn-primary btn-lg">
@@ -542,6 +592,14 @@
                             <div class="diagnostic-item">
                                 <span class="diag-label"><i class="fas fa-ruler"></i> Distance from Tower 16:</span>
                                 <span class="diag-value text-bold" id="dispDistance">-- meters</span>
+                            </div>
+                            <div class="diagnostic-item">
+                                <span class="diag-label"><i class="fas fa-layer-group"></i> Target Classroom Floor:</span>
+                                <span class="diag-value text-bold" id="dispTargetFloor">10th Floor (55.0m)</span>
+                            </div>
+                            <div class="diagnostic-item">
+                                <span class="diag-label"><i class="fas fa-building"></i> Current Detected Floor:</span>
+                                <span class="diag-value text-bold text-primary" id="dispStudentFloor">10th Floor (55.0m)</span>
                             </div>
                             <div class="diagnostic-item">
                                 <span class="diag-label"><i class="fas fa-shield-alt"></i> Verification Status:</span>
@@ -671,9 +729,9 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
     <!-- Configuration File -->
-    <script src="config.js?v=4"></script>
+    <script src="config.js?v=6"></script>
 
     <!-- Main Application Logic Script -->
-    <script src="script.js?v=4"></script>
+    <script src="script.js?v=6"></script>
 </body>
 </html>

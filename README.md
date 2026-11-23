@@ -21,12 +21,16 @@ This project implements a complete **Two-Tier Hybrid Geofenced Attendance System
 - **Student Portal**: Login with Student Full Name & Roll Number (e.g. `Siva Kumar`, `21CS042`).
 - **Faculty Admin Portal**: Login with Faculty ID (`FACULTY01`) and Password (`admin`).
 
-### 2. Multi-Slot Lecture Scheduling (Slots A – D)
+### 2. Multi-Slot Lecture & Classroom Scheduling (Slots A – H)
 Configured in `config.js` for Saveetha Engineering College:
 * **Slot A (08:30 AM – 09:30 AM):** Mobile Computing (`CS8601`) &bull; Classroom: **`T16-F10-R08`** (10th Floor, Room 08)
-* **Slot B (09:30 AM – 10:30 AM):** Cloud Computing & DevOps (`CS8602`) &bull; Classroom: **`T16-F10-R08`** (10th Floor, Room 08)
+* **Slot B (09:30 AM – 10:30 AM):** Cloud Computing & DevOps (`CS8602`) &bull; Classroom: **`T16-F10-R12`** (10th Floor, Room 12)
 * **Slot C (11:00 AM – 12:00 PM):** Artificial Intelligence & Data Science (`CS8603`) &bull; Classroom: **`T16-F09-R04`** (9th Floor, Room 04)
 * **Slot D (01:30 PM – 02:30 PM):** IoT & Embedded Systems (`CS8604`) &bull; Classroom: **`T16-F08-R02`** (8th Floor, Room 02)
+* **Slot E (02:30 PM – 03:30 PM):** Cybersecurity & Cryptography (`CS8605`) &bull; Classroom: **`T16-F07-R06`** (7th Floor, Room 06)
+* **Slot F (03:30 PM – 04:30 PM):** Full Stack Web Technologies (`CS8606`) &bull; Classroom: **`T16-F06-R15`** (6th Floor, Room 15)
+* **Slot G (08:30 AM – 10:30 AM):** Machine Learning & AI Research Lab (`CS8611`) &bull; Classroom: **`T16-F11-L01`** (11th Floor, Advanced Lab 01)
+* **Slot H (11:00 AM – 12:30 PM):** Distributed Systems & Blockchain (`CS8612`) &bull; Classroom: **`T16-F05-SH01`** (5th Floor, Smart Seminar Hall 01)
 
 ### 3. Faculty Dynamic QR Station & Projector Mode
 - Automatically generates a dynamic, high-contrast QR code for the selected lecture slot.
