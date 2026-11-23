@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Location-Aware Student Attendance System with Faculty QR</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Leaflet CSS for OpenStreetMap -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <!-- Application CSS -->
+    <link rel="stylesheet" href="style.css?v=4">
+</head>
+<body>
+
+    <!-- Notification Toast Container -->
+    <div id="toastNotification" class="toast hidden">
+        <i class="toast-icon fas fa-info-circle"></i>
+        <span id="toastMessage">Notification message</span>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 1: AUTHENTICATION (STUDENT & FACULTY LOGIN)          -->
+    <!-- ========================================================= -->
+    <section id="loginSection" class="auth-wrapper">
+        <div class="auth-card">
+            <div class="auth-header">
+                <div class="app-icon">
+                    <i class="fas fa-qrcode"></i>
+                </div>
+                <h2>LOCATION-AWARE ATTENDANCE</h2>
+                <p class="subtitle">Smart GPS Verification + Dynamic Classroom QR Codes</p>
+                <div class="college-tag" id="loginCollegeName">Saveetha Engineering College</div>
+            </div>
+
+            <!-- Role Selector Tabs -->
+            <div class="role-tabs">
+                <button type="button" class="role-tab active" id="tabStudentLogin">
+                    <i class="fas fa-user-graduate"></i> Student Portal
+                </button>
+                <button type="button" class="role-tab" id="tabFacultyLogin">
+                    <i class="fas fa-chalkboard-teacher"></i> Faculty Admin
+                </button>
+            </div>
+
+            <!-- 1. Student Login Form -->
+            <form id="studentLoginForm" class="auth-form" onsubmit="return false;">
+                <div class="form-group">
+                    <label for="studentNameInput">
+                        <i class="fas fa-user"></i> Student Full Name
+                    </label>
+                    <input type="text" id="studentNameInput" placeholder="e.g. Siva Kumar" required autocomplete="off">
+                </div>
+
+                <div class="form-group">
+                    <label for="studentRollInput">
+                        <i class="fas fa-id-card"></i> Student Roll / Reg. Number
+                    </label>
+                    <input type="text" id="studentRollInput" placeholder="e.g. 21CS042" required autocomplete="off">
+                </div>
+
+                <div id="studentLoginErrorMsg" class="form-error hidden">
+                    <i class="fas fa-exclamation-circle"></i> Please enter both your Name and Roll Number.
+                </div>
+
+                <button type="button" id="studentLoginBtn" class="btn btn-primary btn-block">
+                    <span>Enter Student Portal</span>
+                    <i class="fas fa-arrow-right"></i>
+                </button>
+            </form>
+
+            <!-- 2. Faculty / Admin Login Form (Hidden by default) -->
+            <form id="facultyLoginForm" class="auth-form hidden" onsubmit="return false;">
+                <div class="form-group">
+                    <label for="facultyIdInput">
+                        <i class="fas fa-id-badge"></i> Faculty ID / Username
+                    </label>
+                    <input type="text" id="facultyIdInput" placeholder="e.g. FACULTY01" autocomplete="off" value="FACULTY01">
+                </div>
+
+                <div class="form-group">
+                    <label for="facultyPasswordInput">
+                        <i class="fas fa-lock"></i> Password
+                    </label>
+                    <input type="password" id="facultyPasswordInput" placeholder="Enter password (admin)" autocomplete="off" value="admin">
+                </div>
+
+                <div id="facultyLoginErrorMsg" class="form-error hidden">
+                    <i class="fas fa-exclamation-circle"></i> Invalid credentials. Demo login: FACULTY01 / admin
+                </div>
+
+                <button type="button" id="facultyLoginBtn" class="btn btn-primary btn-block">
+                    <span>Enter Faculty Dashboard</span>
+                    <i class="fas fa-sign-in-alt"></i>
+                </button>
+                <small class="demo-login-hint"><i class="fas fa-key"></i> Demo Faculty Login: <strong>FACULTY01</strong> / <strong>admin</strong></small>
+            </form>
+
+            <div class="auth-footer">
+                <p><i class="fas fa-shield-alt"></i> Tower 16 GPS Geofence + Dynamic Slot QR Verification</p>
+                <span class="capstone-badge">Mobile Computing Capstone Project</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 2: FACULTY / ADMIN DASHBOARD                         -->
+    <!-- ========================================================= -->
+    <div id="facultyDashboardSection" class="dashboard-layout hidden">
+        <aside class="sidebar faculty-sidebar">
+            <div class="sidebar-brand">
+                <i class="fas fa-chalkboard-teacher"></i>
+                <div>
+                    <h3>Faculty Portal</h3>
+                    <small>Attendance Admin</small>
+                </div>
+            </div>
+
+            <nav class="sidebar-nav">
+                <a href="#facultyQrSection" class="nav-item active" id="fNavQR">
+                    <i class="fas fa-qrcode"></i>
+                    <span>Generate Slot QR</span>
+                </a>
+                <a href="#facultyRosterSection" class="nav-item" id="fNavRoster">
+                    <i class="fas fa-users"></i>
+                    <span>Live Class Roster</span>
+                </a>
+                <a href="#facultyAllRecords" class="nav-item" id="fNavRecords">
+                    <i class="fas fa-database"></i>
+                    <span>All Master Logs</span>
+                </a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="sidebar-user">
+                    <i class="fas fa-user-tie user-avatar"></i>
+                    <div class="user-info">
+                        <span id="facultyDisplayName" class="user-name">Dr. K. Ramesh</span>
+                        <span id="facultyDisplayDept" class="user-roll">CSE Dept</span>
+                    </div>
+                </div>
+                <button id="facultyLogoutBtn" class="btn-logout" title="Log Out">
+                    <i class="fas fa-sign-out-alt"></i> Logout
+                </button>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="topbar">
+                <div class="topbar-left">
+                    <button class="mobile-toggle mobile-toggle-faculty" aria-label="Toggle menu">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                    <div>
+                        <h2 class="page-title">Faculty Attendance Control & QR Station</h2>
+                        <span class="campus-subtext">Saveetha Engineering College &bull; Tower 16</span>
+                    </div>
+                </div>
+                <div class="topbar-right">
+                    <div class="date-badge">
+                        <i class="far fa-calendar-alt"></i>
+                        <span id="facultyDateDisplay">Today's Date</span>
+                    </div>
+                    <button id="facultyLogoutBtnTop" class="btn btn-outline-danger btn-sm">
+                        <i class="fas fa-sign-out-alt"></i> Logout
+                    </button>
+                </div>
+            </header>
+
+            <div class="content-body">
+                
+                <!-- Faculty Class Slots Bar (Slots A - D) -->
+                <div class="card slots-selector-card">
+                    <div class="card-header">
+                        <div class="card-title">
+                            <i class="fas fa-calendar-week text-primary"></i>
+                            <h3>Select Class Lecture Slot (Slots A - D)</h3>
+                        </div>
+                        <span class="badge badge-info">Choose Slot to Project QR</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="slot-buttons-grid" id="facultySlotButtons">
+                            <!-- Populated dynamically: Slot A, Slot B, Slot C, Slot D -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Slot Overview & Dynamic QR Code Display Card -->
+                <div class="grid-2-col" id="facultyQrSection">
+                    
+                    <!-- Left: Slot Details -->
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-title">
+                                <i class="fas fa-info-circle text-primary"></i>
+                                <h3>Active Slot Details</h3>
+                            </div>
+                            <span class="badge badge-success" id="activeSlotBadge">SLOT A</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="slot-info-box">
+                                <h4 id="slotSubjectTitle" class="slot-title">Mobile Computing (CS8601)</h4>
+                                <div class="slot-details-list">
+                                    <div class="slot-detail-item">
+                                        <span class="detail-label"><i class="far fa-clock"></i> Timing:</span>
+                                        <span class="detail-val" id="slotTiming">08:30 AM - 09:30 AM</span>
+                                    </div>
+                                    <div class="slot-detail-item">
+                                        <span class="detail-label"><i class="fas fa-map-marker-alt"></i> Classroom:</span>
+                                        <span class="detail-val text-bold" id="slotClassroom">T16-F10-R08 (Tower 16, Floor 10, Room 08)</span>
+                                    </div>
+                                    <div class="slot-detail-item">
+                                        <span class="detail-label"><i class="fas fa-satellite-dish"></i> GPS Geofence:</span>
+                                        <span class="detail-val" id="slotGeofence">Tower 16 (45m radius)</span>
+                                    </div>
+                                    <div class="slot-detail-item">
+                                        <span class="detail-label"><i class="fas fa-key"></i> Session Token:</span>
+                                        <span class="detail-val" id="slotTokenDisplay"><code>SLOTA-MC-1008</code></span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="qr-instructions alert-box alert-info mt-3">
+                                <i class="fas fa-projector alert-icon"></i>
+                                <div class="alert-content">
+                                    <strong>Classroom Projector Notice:</strong>
+                                    <p>Project this QR code onto the classroom screen. Students must be inside Tower 16 and scan this QR code to mark attendance.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: Dynamic QR Code Container -->
+                    <div class="card qr-card text-center">
+                        <div class="card-header flex-between">
+                            <div class="card-title">
+                                <i class="fas fa-qrcode text-primary"></i>
+                                <h3>Today's Attendance QR Code</h3>
+                            </div>
+                            <button id="projectorModeBtn" class="btn btn-outline-primary btn-sm" title="Project full screen">
+                                <i class="fas fa-expand"></i> Projector Mode
+                            </button>
+                        </div>
+                        <div class="card-body qr-card-body">
+                            <div class="qr-wrapper" id="qrContainerWrapper">
+                                <div id="qrcodeDisplay" class="qrcode-canvas-wrap"></div>
+                            </div>
+                            <div class="qr-meta mt-2">
+                                <p class="qr-slot-name" id="qrSlotNameLabel">SLOT A &bull; T16-F10-R08</p>
+                                <span class="qr-valid-badge"><i class="fas fa-check-circle"></i> Valid for Today: <span id="qrDateLabel">--</span></span>
+                            </div>
+                            <div class="mt-3">
+                                <button id="regenerateQrBtn" class="btn btn-sm btn-outline-secondary">
+                                    <i class="fas fa-sync-alt"></i> Refresh QR Token
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Live Student Roster for this Slot -->
+                <div class="card" id="facultyRosterSection">
+                    <div class="card-header flex-between">
+                        <div class="card-title">
+                            <i class="fas fa-clipboard-check text-primary"></i>
+                            <h3>Live Attendance Roster &bull; <span id="rosterSlotTitle">Slot A</span></h3>
+                            <span class="record-counter" id="facultyRosterCount">0 Present</span>
+                        </div>
+                        <div class="history-actions">
+                            <button id="exportCsvBtn" class="btn btn-success btn-sm">
+                                <i class="fas fa-file-excel"></i> Export Excel/CSV
+                            </button>
+                            <button id="clearSlotAttendanceBtn" class="btn btn-outline-danger btn-sm">
+                                <i class="fas fa-trash-alt"></i> Reset Slot
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>#</th>
+                                        <th>Student Name</th>
+                                        <th>Roll Number</th>
+                                        <th>Classroom</th>
+                                        <th>Scan Time</th>
+                                        <th>Distance from T16</th>
+                                        <th>Verification Method</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="facultyRosterTableBody">
+                                    <!-- Dynamic rows -->
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div id="facultyEmptyRosterState" class="empty-state">
+                            <i class="fas fa-user-clock"></i>
+                            <h4>No Attendance Scanned Yet for this Slot</h4>
+                            <p>Students who are inside Tower 16 and scan the QR code above will appear here in real time.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Projector Modal for Full Screen QR -->
+                <div id="projectorModal" class="projector-modal hidden">
+                    <div class="projector-modal-content">
+                        <button id="closeProjectorBtn" class="btn-close-projector"><i class="fas fa-times"></i></button>
+                        <h2 id="projModalTitle">Saveetha Engineering College</h2>
+                        <h3 id="projModalSlot">Slot A - Mobile Computing (CS8601)</h3>
+                        <p class="proj-classroom-sub"><i class="fas fa-map-marker-alt"></i> Classroom: <strong id="projModalRoom">T16-F10-R08 (Tower 16, Floor 10, Room 08)</strong></p>
+                        <div id="projectorQrBig" class="projector-qr-box"></div>
+                        <p class="proj-footer"><i class="fas fa-satellite"></i> GPS Geofenced: Tower 16 &bull; Scan using Student Portal</p>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 3: STUDENT DASHBOARD                                 -->
+    <!-- ========================================================= -->
+    <div id="dashboardSection" class="dashboard-layout hidden">
+        
+        <!-- Sidebar Navigation (Desktop) -->
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <i class="fas fa-satellite-dish"></i>
+                <div>
+                    <h3>GeoAttendance</h3>
+                    <small>Mobile Computing</small>
+                </div>
+            </div>
+
+            <nav class="sidebar-nav">
+                <a href="#overview" class="nav-item active" id="navDashboard">
+                    <i class="fas fa-home"></i>
+                    <span>Dashboard</span>
+                </a>
+                <a href="#studentQrCard" class="nav-item" id="navScanQR">
+                    <i class="fas fa-qrcode"></i>
+                    <span>Scan Classroom QR</span>
+                </a>
+                <a href="#historyCard" class="nav-item" id="navHistory">
+                    <i class="fas fa-clipboard-list"></i>
+                    <span>Attendance Log</span>
+                </a>
+                <a href="#mapContainer" class="nav-item" id="navMap">
+                    <i class="fas fa-map-marked-alt"></i>
+                    <span>Campus Map</span>
+                </a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="sidebar-user">
+                    <i class="fas fa-user-graduate user-avatar"></i>
+                    <div class="user-info">
+                        <span id="sidebarUserName" class="user-name">Student</span>
+                        <span id="sidebarUserRoll" class="user-roll">Roll No</span>
+                    </div>
+                </div>
+                <button id="logoutBtnSidebar" class="btn-logout" title="Log Out">
+                    <i class="fas fa-sign-out-alt"></i> Logout
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            
+            <!-- Top Header Bar -->
+            <header class="topbar">
+                <div class="topbar-left">
+                    <button id="mobileMenuBtn" class="mobile-toggle" aria-label="Toggle menu">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                    <div>
+                        <h2 class="page-title">Student Attendance Dashboard</h2>
+                        <span id="displayCampusTitle" class="campus-subtext">Saveetha Engineering College</span>
+                    </div>
+                </div>
+                <div class="topbar-right">
+                    <div class="date-badge">
+                        <i class="far fa-calendar-alt"></i>
+                        <span id="currentDateDisplay">Today's Date</span>
+                    </div>
+                    <button id="logoutBtnTop" class="btn btn-outline-danger btn-sm">
+                        <i class="fas fa-sign-out-alt"></i> Logout
+                    </button>
+                </div>
+            </header>
+
+            <!-- Dashboard Content Scrollable Area -->
+            <div class="content-body" id="overview">
+                
+                <!-- Welcome Banner -->
+                <div class="welcome-banner">
+                    <div class="welcome-text">
+                        <h3>Welcome back, <span id="welcomeStudentName">Student</span>!</h3>
+                        <p>Roll No: <strong id="welcomeStudentRoll">---</strong> | Verify Tower 16 GPS & Scan Faculty QR Code</p>
+                    </div>
+                    <div class="geofence-pill">
+                        <i class="fas fa-building"></i> Tower 16 Boundary: <span id="confRadiusDisplay">45</span>m
+                    </div>
+                </div>
+
+                <!-- Metric Summary Cards -->
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon icon-blue">
+                            <i class="fas fa-calendar-check"></i>
+                        </div>
+                        <div class="stat-details">
+                            <span class="stat-label">Total Classes Marked</span>
+                            <h3 id="statTotalDays" class="stat-value">0</h3>
+                            <span class="stat-note">Verified attendance logs</span>
+                        </div>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-icon icon-green">
+                            <i class="fas fa-chart-line"></i>
+                        </div>
+                        <div class="stat-details">
+                            <span class="stat-label">Attendance Rate</span>
+                            <h3 id="statPercentage" class="stat-value">0%</h3>
+                            <span class="stat-note" id="statWorkingDaysNote">Based on 90 classes</span>
+                        </div>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-icon icon-amber" id="todayStatusIconBox">
+                            <i class="fas fa-clock" id="todayStatusIcon"></i>
+                        </div>
+                        <div class="stat-details">
+                            <span class="stat-label">Current Slot Status</span>
+                            <h3 id="statTodayStatus" class="stat-value text-amber">Not Marked</h3>
+                            <span class="stat-note" id="statTodayTimeNote">Scan QR to mark</span>
+                        </div>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-icon icon-purple" id="locStatusIconBox">
+                            <i class="fas fa-crosshairs" id="locStatusIcon"></i>
+                        </div>
+                        <div class="stat-details">
+                            <span class="stat-label">Tower 16 GPS</span>
+                            <h3 id="statLocationStatus" class="stat-value text-muted">Not Verified</h3>
+                            <span class="stat-note" id="statDistanceNote">Click Verify Location</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Slot Selection & Classroom Target Card -->
+                <div class="card verification-card" id="studentQrCard">
+                    <div class="card-header">
+                        <div class="card-title">
+                            <i class="fas fa-qrcode text-primary"></i>
+                            <h3>Step 1: Select Slot & Step 2: Verify GPS & Scan QR</h3>
+                        </div>
+                        <span class="badge badge-info">Tower 16 GPS + Faculty QR</span>
+                    </div>
+
+                    <div class="card-body">
+                        
+                        <!-- Slot Dropdown -->
+                        <div class="classroom-selector-card">
+                            <div class="classroom-selector-row">
+                                <div class="selector-field">
+                                    <label for="studentSlotSelect"><i class="fas fa-calendar-check"></i> Select Lecture Slot:</label>
+                                    <select id="studentSlotSelect" class="classroom-dropdown">
+                                        <!-- Populated from config.js -->
+                                    </select>
+                                </div>
+                                <div class="pin-field">
+                                    <label><i class="fas fa-door-open"></i> Assigned Room:</label>
+                                    <div class="static-room-badge" id="studentAssignedRoomBadge">
+                                        T16-F10-R08
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="classroom-meta-pills">
+                                <span class="meta-pill"><i class="fas fa-book"></i> <strong id="studentSubjectName">Mobile Computing</strong></span>
+                                <span class="meta-pill"><i class="fas fa-building"></i> <strong id="metaBuilding">Tower 16</strong></span>
+                                <span class="meta-pill"><i class="fas fa-layer-group"></i> <strong id="metaFloor">10th Floor</strong></span>
+                                <span class="meta-pill"><i class="fas fa-chalkboard"></i> <strong id="metaRoom">Room 08</strong></span>
+                                <span class="meta-pill meta-pill-geofence"><i class="fas fa-bullseye"></i> Geofence: <strong>45m</strong></span>
+                            </div>
+                        </div>
+
+                        <!-- Action Buttons: GPS First & QR Scanner -->
+                        <div class="action-buttons-wrapper">
+                            <button id="verifyLocationBtn" class="btn btn-primary btn-lg">
+                                <span id="verifyBtnSpinner" class="spinner hidden"></span>
+                                <i id="verifyBtnIcon" class="fas fa-satellite"></i>
+                                <span id="verifyBtnText">1. Verify Tower 16 GPS</span>
+                            </button>
+
+                            <button id="openQrScannerBtn" class="btn btn-info btn-lg" disabled>
+                                <i class="fas fa-camera"></i>
+                                <span>2. Scan Classroom QR Code</span>
+                            </button>
+
+                            <button id="quickSimulateQrBtn" class="btn btn-outline-secondary btn-sm" title="Quick Scan active classroom QR code">
+                                <i class="fas fa-magic"></i> Auto-Scan Projector QR (Demo)
+                            </button>
+                        </div>
+
+                        <!-- Feedback Alerts -->
+                        <div id="alertBox" class="alert-box alert-info">
+                            <i class="fas fa-info-circle alert-icon"></i>
+                            <div class="alert-content">
+                                <strong id="alertTitle">Ready to Verify</strong>
+                                <p id="alertMessage">Click "1. Verify Tower 16 GPS" to check your hardware location, then scan the Faculty QR code on the screen.</p>
+                            </div>
+                        </div>
+
+                        <!-- Location Diagnostics Info Grid -->
+                        <div class="gps-diagnostics-grid">
+                            <div class="diagnostic-item">
+                                <span class="diag-label"><i class="fas fa-university"></i> Tower 16 Coordinates:</span>
+                                <span class="diag-value" id="dispCollegeCoords">13.02650, 80.01702</span>
+                            </div>
+                            <div class="diagnostic-item">
+                                <span class="diag-label"><i class="fas fa-street-view"></i> Your Coordinates:</span>
+                                <span class="diag-value" id="dispStudentCoords">Not acquired yet</span>
+                            </div>
+                            <div class="diagnostic-item">
+                                <span class="diag-label"><i class="fas fa-ruler"></i> Distance from Tower 16:</span>
+                                <span class="diag-value text-bold" id="dispDistance">-- meters</span>
+                            </div>
+                            <div class="diagnostic-item">
+                                <span class="diag-label"><i class="fas fa-shield-alt"></i> Verification Status:</span>
+                                <span class="status-pill status-pill-pending" id="dispVerificationBadge">PENDING</span>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- QR Scanner Camera Modal -->
+                <div id="qrScannerModal" class="qr-scanner-modal hidden">
+                    <div class="qr-scanner-card">
+                        <div class="qr-scanner-header">
+                            <h3><i class="fas fa-qrcode"></i> Scan Classroom Projector QR</h3>
+                            <button id="closeScannerBtn" class="btn-close-scanner"><i class="fas fa-times"></i></button>
+                        </div>
+                        <div class="qr-scanner-body">
+                            <div id="readerViewfinder" class="reader-viewfinder"></div>
+                            <p class="scanner-tip"><i class="fas fa-video"></i> Point your phone/laptop camera at the classroom projector screen</p>
+                            
+                            <!-- Manual/Fallback Code Input for Quick Viva Demo -->
+                            <div class="manual-code-fallback">
+                                <span>Or paste / enter Scanned Token:</span>
+                                <div class="fallback-input-row">
+                                    <input type="text" id="manualQrInput" placeholder="e.g. SEC|2026-11-23|SLOT-A|T16-F10-R08|SLOTA-MC-1008">
+                                    <button id="submitManualQrBtn" class="btn btn-sm btn-primary">Verify Code</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Interactive Leaflet Map Section -->
+                <div class="card map-card" id="mapContainer">
+                    <div class="card-header">
+                        <div class="card-title">
+                            <i class="fas fa-map-marked-alt text-primary"></i>
+                            <h3>Tower 16 Geofence Map (Leaflet & OpenStreetMap)</h3>
+                        </div>
+                        <div class="map-legend">
+                            <span class="legend-item"><span class="legend-dot dot-college"></span> Tower 16 Center</span>
+                            <span class="legend-item"><span class="legend-dot dot-boundary"></span> <span id="legendRadiusDisplay">45m Allowed Boundary</span></span>
+                            <span class="legend-item"><span class="legend-dot dot-student"></span> Your Position</span>
+                        </div>
+                    </div>
+                    <div class="card-body p-0">
+                        <div id="map" class="interactive-map"></div>
+                    </div>
+                </div>
+
+                <!-- Attendance History Section -->
+                <div class="card history-card" id="historyCard">
+                    <div class="card-header flex-between">
+                        <div class="card-title">
+                            <i class="fas fa-history text-primary"></i>
+                            <h3>Student Attendance History & Master Log</h3>
+                            <span class="record-counter" id="recordCounterBadge">0 Records</span>
+                        </div>
+                        <div class="history-actions">
+                            <button id="clearHistoryBtn" class="btn btn-outline-danger btn-sm" title="Clear all stored logs">
+                                <i class="fas fa-trash-alt"></i> Clear Logs
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="card-body">
+                        <div class="table-controls">
+                            <div class="search-box">
+                                <i class="fas fa-search"></i>
+                                <input type="text" id="searchInput" placeholder="Search by slot, classroom, date...">
+                            </div>
+                            <div class="filter-box">
+                                <select id="filterStatusSelect">
+                                    <option value="ALL">All Statuses</option>
+                                    <option value="PRESENT">Present Only</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>#</th>
+                                        <th>Student Name</th>
+                                        <th>Roll Number</th>
+                                        <th>Slot / Subject</th>
+                                        <th>Classroom</th>
+                                        <th>Date</th>
+                                        <th>Time</th>
+                                        <th>Distance</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="attendanceTableBody">
+                                    <!-- Dynamic rows -->
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div id="emptyHistoryState" class="empty-state">
+                            <i class="fas fa-clipboard"></i>
+                            <h4>No Attendance Records Found</h4>
+                            <p>Verify Tower 16 GPS and scan the classroom QR code to mark your first attendance.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Project Footer -->
+                <footer class="app-footer">
+                    <p><strong>Mobile Computing Capstone Project</strong> &bull; Saveetha Engineering College</p>
+                    <p class="tech-stack-line">Location-Aware Student Attendance System with Faculty Dynamic Slot QR Codes</p>
+                </footer>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- QRCode.js (Free CDN for generating QR Codes) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <!-- HTML5-QRCode Scanner Library (Free CDN for camera QR scanner) -->
+    <script src="https://unpkg.com/html5-qrcode"></script>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <!-- Configuration File -->
+    <script src="config.js?v=4"></script>
+
+    <!-- Main Application Logic Script -->
+    <script src="script.js?v=4"></script>
+</body>
+</html>

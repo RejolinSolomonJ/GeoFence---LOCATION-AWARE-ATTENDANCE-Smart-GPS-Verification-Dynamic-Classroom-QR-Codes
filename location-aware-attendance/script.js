@@ -1,0 +1,1093 @@
+// =============================================================================
+// LOCATION-AWARE ATTENDANCE SYSTEM WITH FACULTY QR & SLOTS A-D
+// Technology: Vanilla JS, Leaflet.js, OpenStreetMap, QRCode.js, Html5Qrcode
+// College: Saveetha Engineering College - CSE Department
+// =============================================================================
+
+// Configuration Fallback
+const CONFIG = (typeof COLLEGE_CONFIG !== 'undefined') ? COLLEGE_CONFIG : {
+    collegeName: "Saveetha Engineering College",
+    campusDepartment: "Department of Computer Science & Engineering",
+    collegeLat: 13.02650,
+    collegeLng: 80.01702,
+    towerName: "Tower 16 (T16)",
+    faculty: {
+        id: "FACULTY01",
+        password: "admin",
+        name: "Dr. K. Ramesh, M.E., Ph.D.",
+        designation: "Associate Professor / CSE"
+    },
+    slots: [
+        {
+            slotId: "SLOT-A",
+            slotLabel: "Slot A (08:30 AM - 09:30 AM)",
+            subjectCode: "CS8601",
+            subjectName: "Mobile Computing",
+            classroomId: "T16-F10-R08",
+            building: "Tower 16",
+            floor: "10th Floor",
+            roomNumber: "Room 08",
+            allowedRadiusMeters: 45,
+            qrSecretToken: "SLOTA-MC-1008"
+        }
+    ],
+    totalAcademicWorkingDays: 90
+};
+
+// Storage Keys
+const STORAGE_KEYS = {
+    STUDENT_USER: 'geo_attendance_current_student',
+    FACULTY_SESSION: 'geo_attendance_faculty_session',
+    RECORDS: 'geo_attendance_records'
+};
+
+// Application State
+let currentStudent = null;
+let currentFaculty = null;
+let activeSlot = null; // currently selected slot object (A, B, C, or D)
+let currentStudentCoords = null; // { lat, lng, accuracy }
+let lastCalculatedDistance = null;
+let isGpsVerified = false; // true if within Tower 16 radius
+let qrCodeGenerator = null;
+let projectorQrGenerator = null;
+let html5QrScanner = null;
+
+// Leaflet Map Globals
+let map = null;
+let towerMarker = null;
+let geofenceCircle = null;
+let studentMarker = null;
+let studentAccuracyCircle = null;
+
+// =============================================================================
+// DOM ELEMENTS
+// =============================================================================
+const DOM = {
+    // Auth
+    loginSection: document.getElementById('loginSection'),
+    tabStudentLogin: document.getElementById('tabStudentLogin'),
+    tabFacultyLogin: document.getElementById('tabFacultyLogin'),
+    studentLoginForm: document.getElementById('studentLoginForm'),
+    facultyLoginForm: document.getElementById('facultyLoginForm'),
+    studentNameInput: document.getElementById('studentNameInput'),
+    studentRollInput: document.getElementById('studentRollInput'),
+    studentLoginBtn: document.getElementById('studentLoginBtn'),
+    studentLoginErrorMsg: document.getElementById('studentLoginErrorMsg'),
+    facultyIdInput: document.getElementById('facultyIdInput'),
+    facultyPasswordInput: document.getElementById('facultyPasswordInput'),
+    facultyLoginBtn: document.getElementById('facultyLoginBtn'),
+    facultyLoginErrorMsg: document.getElementById('facultyLoginErrorMsg'),
+    loginCollegeName: document.getElementById('loginCollegeName'),
+
+    // Faculty Dashboard
+    facultyDashboardSection: document.getElementById('facultyDashboardSection'),
+    facultyDisplayName: document.getElementById('facultyDisplayName'),
+    facultyDisplayDept: document.getElementById('facultyDisplayDept'),
+    facultyDateDisplay: document.getElementById('facultyDateDisplay'),
+    facultyLogoutBtn: document.getElementById('facultyLogoutBtn'),
+    facultyLogoutBtnTop: document.getElementById('facultyLogoutBtnTop'),
+    facultySlotButtons: document.getElementById('facultySlotButtons'),
+    activeSlotBadge: document.getElementById('activeSlotBadge'),
+    slotSubjectTitle: document.getElementById('slotSubjectTitle'),
+    slotTiming: document.getElementById('slotTiming'),
+    slotClassroom: document.getElementById('slotClassroom'),
+    slotGeofence: document.getElementById('slotGeofence'),
+    slotTokenDisplay: document.getElementById('slotTokenDisplay'),
+    qrcodeDisplay: document.getElementById('qrcodeDisplay'),
+    qrSlotNameLabel: document.getElementById('qrSlotNameLabel'),
+    qrDateLabel: document.getElementById('qrDateLabel'),
+    regenerateQrBtn: document.getElementById('regenerateQrBtn'),
+    projectorModeBtn: document.getElementById('projectorModeBtn'),
+    projectorModal: document.getElementById('projectorModal'),
+    closeProjectorBtn: document.getElementById('closeProjectorBtn'),
+    projModalSlot: document.getElementById('projModalSlot'),
+    projModalRoom: document.getElementById('projModalRoom'),
+    projectorQrBig: document.getElementById('projectorQrBig'),
+    rosterSlotTitle: document.getElementById('rosterSlotTitle'),
+    facultyRosterCount: document.getElementById('facultyRosterCount'),
+    facultyRosterTableBody: document.getElementById('facultyRosterTableBody'),
+    facultyEmptyRosterState: document.getElementById('facultyEmptyRosterState'),
+    exportCsvBtn: document.getElementById('exportCsvBtn'),
+    clearSlotAttendanceBtn: document.getElementById('clearSlotAttendanceBtn'),
+
+    // Student Dashboard
+    dashboardSection: document.getElementById('dashboardSection'),
+    sidebar: document.querySelector('.sidebar'),
+    mobileMenuBtn: document.getElementById('mobileMenuBtn'),
+    logoutBtnSidebar: document.getElementById('logoutBtnSidebar'),
+    logoutBtnTop: document.getElementById('logoutBtnTop'),
+    sidebarUserName: document.getElementById('sidebarUserName'),
+    sidebarUserRoll: document.getElementById('sidebarUserRoll'),
+    welcomeStudentName: document.getElementById('welcomeStudentName'),
+    welcomeStudentRoll: document.getElementById('welcomeStudentRoll'),
+    currentDateDisplay: document.getElementById('currentDateDisplay'),
+    confRadiusDisplay: document.getElementById('confRadiusDisplay'),
+    legendRadiusDisplay: document.getElementById('legendRadiusDisplay'),
+    statTotalDays: document.getElementById('statTotalDays'),
+    statPercentage: document.getElementById('statPercentage'),
+    statWorkingDaysNote: document.getElementById('statWorkingDaysNote'),
+    statTodayStatus: document.getElementById('statTodayStatus'),
+    statTodayTimeNote: document.getElementById('statTodayTimeNote'),
+    todayStatusIcon: document.getElementById('todayStatusIcon'),
+    todayStatusIconBox: document.getElementById('todayStatusIconBox'),
+    statLocationStatus: document.getElementById('statLocationStatus'),
+    statDistanceNote: document.getElementById('statDistanceNote'),
+    locStatusIcon: document.getElementById('locStatusIcon'),
+    locStatusIconBox: document.getElementById('locStatusIconBox'),
+
+    // Student Slot & Actions
+    studentSlotSelect: document.getElementById('studentSlotSelect'),
+    studentAssignedRoomBadge: document.getElementById('studentAssignedRoomBadge'),
+    studentSubjectName: document.getElementById('studentSubjectName'),
+    metaBuilding: document.getElementById('metaBuilding'),
+    metaFloor: document.getElementById('metaFloor'),
+    metaRoom: document.getElementById('metaRoom'),
+    verifyLocationBtn: document.getElementById('verifyLocationBtn'),
+    verifyBtnSpinner: document.getElementById('verifyBtnSpinner'),
+    verifyBtnIcon: document.getElementById('verifyBtnIcon'),
+    verifyBtnText: document.getElementById('verifyBtnText'),
+    openQrScannerBtn: document.getElementById('openQrScannerBtn'),
+    quickSimulateQrBtn: document.getElementById('quickSimulateQrBtn'),
+    alertBox: document.getElementById('alertBox'),
+    alertTitle: document.getElementById('alertTitle'),
+    alertMessage: document.getElementById('alertMessage'),
+    dispCollegeCoords: document.getElementById('dispCollegeCoords'),
+    dispStudentCoords: document.getElementById('dispStudentCoords'),
+    dispDistance: document.getElementById('dispDistance'),
+    dispVerificationBadge: document.getElementById('dispVerificationBadge'),
+
+    // Student Scanner Modal
+    qrScannerModal: document.getElementById('qrScannerModal'),
+    closeScannerBtn: document.getElementById('closeScannerBtn'),
+    manualQrInput: document.getElementById('manualQrInput'),
+    submitManualQrBtn: document.getElementById('submitManualQrBtn'),
+
+    // Student History
+    attendanceTableBody: document.getElementById('attendanceTableBody'),
+    emptyHistoryState: document.getElementById('emptyHistoryState'),
+    recordCounterBadge: document.getElementById('recordCounterBadge'),
+    searchInput: document.getElementById('searchInput'),
+    filterStatusSelect: document.getElementById('filterStatusSelect'),
+    clearHistoryBtn: document.getElementById('clearHistoryBtn'),
+
+    // Toast
+    toast: document.getElementById('toastNotification'),
+    toastMessage: document.getElementById('toastMessage')
+};
+
+// =============================================================================
+// 1. INITIALIZATION & LIFECYCLE
+// =============================================================================
+document.addEventListener('DOMContentLoaded', () => {
+    if (DOM.loginCollegeName) DOM.loginCollegeName.textContent = CONFIG.collegeName;
+
+    // Set Default Active Slot (Slot A - T16-F10-R08)
+    activeSlot = CONFIG.slots[0];
+
+    updateDateDisplays();
+    setupEventListeners();
+    checkActiveSession();
+});
+
+function updateDateDisplays() {
+    const today = new Date();
+    const options = { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' };
+    const dateStr = today.toLocaleDateString('en-US', options);
+    if (DOM.currentDateDisplay) DOM.currentDateDisplay.textContent = dateStr;
+    if (DOM.facultyDateDisplay) DOM.facultyDateDisplay.textContent = dateStr;
+    if (DOM.qrDateLabel) DOM.qrDateLabel.textContent = dateStr;
+}
+
+function checkActiveSession() {
+    // Check faculty session
+    const facultySession = localStorage.getItem(STORAGE_KEYS.FACULTY_SESSION);
+    if (facultySession) {
+        currentFaculty = JSON.parse(facultySession);
+        showFacultyDashboard();
+        return;
+    }
+
+    // Check student session
+    const studentSession = localStorage.getItem(STORAGE_KEYS.STUDENT_USER);
+    if (studentSession) {
+        currentStudent = JSON.parse(studentSession);
+        showStudentDashboard();
+        return;
+    }
+
+    showLogin();
+}
+
+// =============================================================================
+// 2. EVENT LISTENERS
+// =============================================================================
+function setupEventListeners() {
+    // Login Tab Switcher
+    DOM.tabStudentLogin.addEventListener('click', () => switchLoginTab('student'));
+    DOM.tabFacultyLogin.addEventListener('click', () => switchLoginTab('faculty'));
+
+    // Student Login
+    DOM.studentLoginBtn.addEventListener('click', handleStudentLogin);
+    DOM.studentRollInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') handleStudentLogin(); });
+
+    // Faculty Login
+    DOM.facultyLoginBtn.addEventListener('click', handleFacultyLogin);
+    DOM.facultyPasswordInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') handleFacultyLogin(); });
+
+    // Logout
+    DOM.logoutBtnSidebar.addEventListener('click', handleStudentLogout);
+    DOM.logoutBtnTop.addEventListener('click', handleStudentLogout);
+    DOM.facultyLogoutBtn.addEventListener('click', handleFacultyLogout);
+    DOM.facultyLogoutBtnTop.addEventListener('click', handleFacultyLogout);
+
+    // Mobile Sidebar Toggle
+    if (DOM.mobileMenuBtn) {
+        DOM.mobileMenuBtn.addEventListener('click', () => DOM.sidebar.classList.toggle('open'));
+    }
+
+    // Faculty Controls
+    DOM.regenerateQrBtn.addEventListener('click', renderFacultyQrCode);
+    DOM.projectorModeBtn.addEventListener('click', openProjectorMode);
+    DOM.closeProjectorBtn.addEventListener('click', closeProjectorMode);
+    DOM.exportCsvBtn.addEventListener('click', exportFacultyRosterCSV);
+    DOM.clearSlotAttendanceBtn.addEventListener('click', clearSlotAttendance);
+
+    // Student Slot Change
+    DOM.studentSlotSelect.addEventListener('change', (e) => {
+        const slot = CONFIG.slots.find(s => s.slotId === e.target.value);
+        if (slot) {
+            setStudentActiveSlot(slot);
+            resetStudentVerificationUI();
+        }
+    });
+
+    // Student Actions
+    DOM.verifyLocationBtn.addEventListener('click', verifyTowerGps);
+    DOM.openQrScannerBtn.addEventListener('click', openQrScannerModal);
+    DOM.closeScannerBtn.addEventListener('click', closeQrScannerModal);
+    DOM.quickSimulateQrBtn.addEventListener('click', autoScanActiveQrDemo);
+    DOM.submitManualQrBtn.addEventListener('click', handleManualQrSubmit);
+
+    // History & Search
+    DOM.searchInput.addEventListener('input', renderStudentAttendanceTable);
+    DOM.filterStatusSelect.addEventListener('change', renderStudentAttendanceTable);
+    DOM.clearHistoryBtn.addEventListener('click', clearAllStudentAttendance);
+}
+
+// =============================================================================
+// 3. AUTHENTICATION (STUDENT & FACULTY)
+// =============================================================================
+function switchLoginTab(role) {
+    if (role === 'student') {
+        DOM.tabStudentLogin.classList.add('active');
+        DOM.tabFacultyLogin.classList.remove('active');
+        DOM.studentLoginForm.classList.remove('hidden');
+        DOM.facultyLoginForm.classList.add('hidden');
+    } else {
+        DOM.tabFacultyLogin.classList.add('active');
+        DOM.tabStudentLogin.classList.remove('active');
+        DOM.facultyLoginForm.classList.remove('hidden');
+        DOM.studentLoginForm.classList.add('hidden');
+    }
+}
+
+function handleStudentLogin() {
+    const name = DOM.studentNameInput.value.trim();
+    const roll = DOM.studentRollInput.value.trim().toUpperCase();
+
+    if (!name || !roll) {
+        DOM.studentLoginErrorMsg.classList.remove('hidden');
+        return;
+    }
+    DOM.studentLoginErrorMsg.classList.add('hidden');
+
+    currentStudent = { name, roll, loginTime: new Date().toISOString() };
+    localStorage.setItem(STORAGE_KEYS.STUDENT_USER, JSON.stringify(currentStudent));
+
+    showToast(`Welcome, ${currentStudent.name}!`, 'success');
+    showStudentDashboard();
+}
+
+function handleFacultyLogin() {
+    const id = DOM.facultyIdInput.value.trim();
+    const pass = DOM.facultyPasswordInput.value.trim();
+
+    if (id === CONFIG.faculty.id && pass === CONFIG.faculty.password) {
+        DOM.facultyLoginErrorMsg.classList.add('hidden');
+        currentFaculty = CONFIG.faculty;
+        localStorage.setItem(STORAGE_KEYS.FACULTY_SESSION, JSON.stringify(currentFaculty));
+        showToast(`Welcome Professor ${currentFaculty.name}!`, 'success');
+        showFacultyDashboard();
+    } else {
+        DOM.facultyLoginErrorMsg.classList.remove('hidden');
+    }
+}
+
+function handleStudentLogout() {
+    if (confirm('Log out of student attendance portal?')) {
+        localStorage.removeItem(STORAGE_KEYS.STUDENT_USER);
+        currentStudent = null;
+        currentStudentCoords = null;
+        isGpsVerified = false;
+        showLogin();
+    }
+}
+
+function handleFacultyLogout() {
+    if (confirm('Log out of Faculty Admin Portal?')) {
+        localStorage.removeItem(STORAGE_KEYS.FACULTY_SESSION);
+        currentFaculty = null;
+        showLogin();
+    }
+}
+
+function showLogin() {
+    DOM.loginSection.classList.remove('hidden');
+    DOM.dashboardSection.classList.add('hidden');
+    DOM.facultyDashboardSection.classList.add('hidden');
+}
+
+// =============================================================================
+// 4. FACULTY DASHBOARD & DYNAMIC QR ENGINE (SLOTS A - D)
+// =============================================================================
+function showFacultyDashboard() {
+    DOM.loginSection.classList.add('hidden');
+    DOM.dashboardSection.classList.add('hidden');
+    DOM.facultyDashboardSection.classList.remove('hidden');
+
+    DOM.facultyDisplayName.textContent = currentFaculty.name;
+    DOM.facultyDisplayDept.textContent = currentFaculty.designation;
+
+    renderFacultySlotButtons();
+    selectFacultySlot(CONFIG.slots[0]); // default to Slot A
+}
+
+function renderFacultySlotButtons() {
+    DOM.facultySlotButtons.innerHTML = '';
+    CONFIG.slots.forEach(slot => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `slot-btn ${slot.slotId === activeSlot.slotId ? 'active' : ''}`;
+        btn.innerHTML = `
+            <span class="slot-btn-id">${slot.slotId}</span>
+            <span class="slot-btn-name">${slot.subjectName}</span>
+            <span class="slot-btn-meta"><i class="fas fa-map-marker-alt"></i> ${slot.classroomId} &bull; ${slot.slotLabel}</span>
+        `;
+        btn.addEventListener('click', () => selectFacultySlot(slot));
+        DOM.facultySlotButtons.appendChild(btn);
+    });
+}
+
+function selectFacultySlot(slot) {
+    activeSlot = slot;
+
+    // Update active button state
+    const allBtns = DOM.facultySlotButtons.querySelectorAll('.slot-btn');
+    allBtns.forEach((b, idx) => {
+        if (CONFIG.slots[idx].slotId === slot.slotId) b.classList.add('active');
+        else b.classList.remove('active');
+    });
+
+    // Update Slot Details
+    DOM.activeSlotBadge.textContent = slot.slotId;
+    DOM.slotSubjectTitle.textContent = `${slot.subjectName} (${slot.subjectCode})`;
+    DOM.slotTiming.textContent = slot.slotLabel;
+    DOM.slotClassroom.textContent = `${slot.classroomId} (${slot.building}, ${slot.floor}, ${slot.roomNumber})`;
+    DOM.slotGeofence.textContent = `${slot.building} (≤ ${slot.allowedRadiusMeters}m radius)`;
+    DOM.slotTokenDisplay.innerHTML = `<code>${slot.qrSecretToken}</code>`;
+
+    DOM.rosterSlotTitle.textContent = `${slot.slotId} - ${slot.subjectName}`;
+    DOM.qrSlotNameLabel.textContent = `${slot.slotId} &bull; ${slot.classroomId}`;
+
+    // Generate Dynamic Daily QR Code for this slot
+    renderFacultyQrCode();
+
+    // Render Student Roster for this slot
+    renderFacultySlotRoster();
+}
+
+/**
+ * Builds the dynamic QR payload string:
+ * Format: SEC|YYYY-MM-DD|SLOT-ID|CLASSROOM|SECRET_TOKEN
+ */
+function getSlotQrPayload(slot) {
+    const todayKey = getFormattedDateKey(new Date());
+    return `SEC|${todayKey}|${slot.slotId}|${slot.classroomId}|${slot.qrSecretToken}`;
+}
+
+function renderFacultyQrCode() {
+    const payload = getSlotQrPayload(activeSlot);
+    DOM.qrcodeDisplay.innerHTML = '';
+
+    // Generate using QRCode.js
+    qrCodeGenerator = new QRCode(DOM.qrcodeDisplay, {
+        text: payload,
+        width: 200,
+        height: 200,
+        colorDark: "#1d4ed8",
+        colorLight: "#ffffff",
+        correctLevel: QRCode.CorrectLevel.H
+    });
+}
+
+function openProjectorMode() {
+    DOM.projModalSlot.textContent = `${activeSlot.slotId} - ${activeSlot.subjectName} (${activeSlot.slotLabel})`;
+    DOM.projModalRoom.textContent = `${activeSlot.classroomId} (${activeSlot.building}, ${activeSlot.floor}, ${activeSlot.roomNumber})`;
+
+    DOM.projectorQrBig.innerHTML = '';
+    const payload = getSlotQrPayload(activeSlot);
+
+    projectorQrGenerator = new QRCode(DOM.projectorQrBig, {
+        text: payload,
+        width: 240,
+        height: 240,
+        colorDark: "#1e40af",
+        colorLight: "#ffffff",
+        correctLevel: QRCode.CorrectLevel.H
+    });
+
+    DOM.projectorModal.classList.remove('hidden');
+}
+
+function closeProjectorMode() {
+    DOM.projectorModal.classList.add('hidden');
+}
+
+function renderFacultySlotRoster() {
+    const allRecords = getStoredAttendanceRecords();
+    const todayKey = getFormattedDateKey(new Date());
+
+    // Filter for current slot marked today
+    const slotRecords = allRecords.filter(r => r.slotId === activeSlot.slotId && r.dateKey === todayKey);
+
+    DOM.facultyRosterCount.textContent = `${slotRecords.length} Student${slotRecords.length === 1 ? '' : 's'} Present`;
+
+    if (slotRecords.length === 0) {
+        DOM.facultyRosterTableBody.innerHTML = '';
+        DOM.facultyEmptyRosterState.classList.remove('hidden');
+        return;
+    }
+
+    DOM.facultyEmptyRosterState.classList.add('hidden');
+
+    let rowsHtml = '';
+    slotRecords.forEach((item, index) => {
+        rowsHtml += `
+            <tr>
+                <td><strong>${index + 1}</strong></td>
+                <td><i class="fas fa-user-circle text-muted" style="margin-right: 6px;"></i>${escapeHTML(item.name)}</td>
+                <td><span style="font-family: monospace; font-weight: 700;">${escapeHTML(item.roll)}</span></td>
+                <td><span class="badge badge-info">${escapeHTML(item.classroom)}</span></td>
+                <td>${escapeHTML(item.time)}</td>
+                <td><span class="text-green text-bold">${item.distance} m</span></td>
+                <td><span class="badge" style="background:#e0f2fe; color:#0369a1;"><i class="fas fa-qrcode"></i> GPS + QR Scanned</span></td>
+                <td><span class="table-badge table-badge-present"><i class="fas fa-check"></i> Present</span></td>
+            </tr>
+        `;
+    });
+
+    DOM.facultyRosterTableBody.innerHTML = rowsHtml;
+}
+
+function exportFacultyRosterCSV() {
+    const allRecords = getStoredAttendanceRecords();
+    const todayKey = getFormattedDateKey(new Date());
+    const slotRecords = allRecords.filter(r => r.slotId === activeSlot.slotId && r.dateKey === todayKey);
+
+    if (slotRecords.length === 0) {
+        showToast('No student records to export for this slot today', 'info');
+        return;
+    }
+
+    let csvContent = "data:text/csv;charset=utf-8,";
+    csvContent += "S.No,Student Name,Roll Number,Slot,Subject,Classroom,Date,Time,Distance(m),Status\n";
+
+    slotRecords.forEach((r, idx) => {
+        csvContent += `${idx + 1},"${r.name}","${r.roll}","${r.slotId}","${r.subjectName}","${r.classroom}","${r.date}","${r.time}",${r.distance},"Present"\n`;
+    });
+
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", `Attendance_${activeSlot.slotId}_${todayKey}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    showToast(`Exported ${slotRecords.length} records to CSV!`, 'success');
+}
+
+function clearSlotAttendance() {
+    const todayKey = getFormattedDateKey(new Date());
+    if (confirm(`Reset attendance for ${activeSlot.slotId} today?`)) {
+        let allRecords = getStoredAttendanceRecords();
+        allRecords = allRecords.filter(r => !(r.slotId === activeSlot.slotId && r.dateKey === todayKey));
+        localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(allRecords));
+
+        renderFacultySlotRoster();
+        showToast(`Attendance reset for ${activeSlot.slotId}`, 'info');
+    }
+}
+
+// =============================================================================
+// 5. STUDENT DASHBOARD & VERIFICATION FLOW
+// =============================================================================
+function showStudentDashboard() {
+    DOM.loginSection.classList.add('hidden');
+    DOM.facultyDashboardSection.classList.add('hidden');
+    DOM.dashboardSection.classList.remove('hidden');
+
+    DOM.sidebarUserName.textContent = currentStudent.name;
+    DOM.sidebarUserRoll.textContent = currentStudent.roll;
+    DOM.welcomeStudentName.textContent = currentStudent.name;
+    DOM.welcomeStudentRoll.textContent = currentStudent.roll;
+
+    initStudentSlotSelector();
+    resetStudentVerificationUI();
+
+    setTimeout(() => {
+        initLeafletMap();
+    }, 200);
+
+    updateStudentDashboardMetrics();
+    renderStudentAttendanceTable();
+}
+
+function initStudentSlotSelector() {
+    DOM.studentSlotSelect.innerHTML = '';
+    CONFIG.slots.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s.slotId;
+        opt.textContent = `${s.slotId}: ${s.subjectName} (${s.classroomId})`;
+        DOM.studentSlotSelect.appendChild(opt);
+    });
+
+    // Default to Slot A
+    DOM.studentSlotSelect.value = CONFIG.slots[0].slotId;
+    setStudentActiveSlot(CONFIG.slots[0]);
+}
+
+function setStudentActiveSlot(slot) {
+    activeSlot = slot;
+    DOM.studentAssignedRoomBadge.textContent = slot.classroomId;
+    DOM.studentSubjectName.textContent = slot.subjectName;
+    DOM.metaBuilding.textContent = slot.building;
+    DOM.metaFloor.textContent = slot.floor;
+    DOM.metaRoom.textContent = slot.roomNumber;
+    DOM.confRadiusDisplay.textContent = slot.allowedRadiusMeters;
+    if (DOM.legendRadiusDisplay) DOM.legendRadiusDisplay.textContent = `${slot.allowedRadiusMeters}m Allowed Boundary`;
+
+    // Update map circle boundary
+    if (map && geofenceCircle) {
+        geofenceCircle.setRadius(slot.allowedRadiusMeters);
+    }
+}
+
+// =============================================================================
+// 6. TOWER 16 GPS VERIFICATION (STEP 1)
+// =============================================================================
+function verifyTowerGps() {
+    if (!navigator.geolocation) {
+        setAlert('Geolocation Not Supported', 'Browser does not support Geolocation.', 'alert-danger');
+        return;
+    }
+
+    const todayKey = getFormattedDateKey(new Date());
+    if (hasMarkedAttendanceToday(currentStudent.roll, activeSlot.slotId, todayKey)) {
+        setAlert('Already Marked', `You have already marked attendance for ${activeSlot.slotId} today!`, 'alert-warning');
+        showToast('Already marked attendance for this slot!', 'info');
+        return;
+    }
+
+    setCheckingGpsUI(true);
+    setAlert('Verifying GPS Coordinates...', `Contacting satellites to verify you are at ${activeSlot.building}...`, 'alert-info');
+
+    navigator.geolocation.getCurrentPosition(
+        onTowerGpsSuccess,
+        onTowerGpsError,
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+    );
+}
+
+function onTowerGpsSuccess(position) {
+    setCheckingGpsUI(false);
+
+    const lat = position.coords.latitude;
+    const lng = position.coords.longitude;
+    const accuracy = position.coords.accuracy || 0;
+
+    currentStudentCoords = { lat, lng, accuracy };
+    DOM.dispStudentCoords.textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)} (±${Math.round(accuracy)}m)`;
+
+    // Calculate distance to Tower 16
+    const dist = calculateHaversineDistance(CONFIG.collegeLat, CONFIG.collegeLng, lat, lng);
+    lastCalculatedDistance = dist;
+    DOM.dispDistance.textContent = `${dist.toFixed(1)} meters`;
+
+    updateMapStudentMarker(lat, lng, accuracy);
+
+    if (dist <= activeSlot.allowedRadiusMeters) {
+        // GPS Inside Tower 16
+        isGpsVerified = true;
+        DOM.dispVerificationBadge.textContent = 'GPS VERIFIED';
+        DOM.dispVerificationBadge.className = 'status-pill status-pill-verified';
+
+        DOM.statLocationStatus.textContent = 'Inside Tower 16';
+        DOM.statLocationStatus.className = 'stat-value text-green';
+        DOM.statDistanceNote.textContent = `${dist.toFixed(1)}m from center (≤${activeSlot.allowedRadiusMeters}m)`;
+
+        DOM.locStatusIconBox.className = 'stat-icon icon-green';
+        DOM.locStatusIcon.className = 'fas fa-check-circle';
+
+        setAlert(
+            `Step 1 Passed: Tower 16 GPS Verified!`,
+            `Physical location confirmed (${dist.toFixed(1)}m away). Now proceed to Step 2: Click "Scan Classroom QR Code" to scan the code projected in ${activeSlot.classroomId}.`,
+            'alert-success'
+        );
+
+        DOM.openQrScannerBtn.disabled = false;
+        showToast('GPS Verified! Now scan the classroom QR code.', 'success');
+
+    } else {
+        // Outside Tower 16
+        isGpsVerified = false;
+        DOM.dispVerificationBadge.textContent = 'OUTSIDE TOWER 16';
+        DOM.dispVerificationBadge.className = 'status-pill status-pill-outside';
+
+        DOM.statLocationStatus.textContent = 'Outside Tower';
+        DOM.statLocationStatus.className = 'stat-value text-red';
+        DOM.statDistanceNote.textContent = `${dist.toFixed(1)}m away (> ${activeSlot.allowedRadiusMeters}m)`;
+
+        setAlert(
+            `Outside Allowed Tower 16 Boundary!`,
+            `You are ${dist.toFixed(1)}m away from ${activeSlot.building}. You must be physically inside Tower 16 (within ${activeSlot.allowedRadiusMeters}m) to scan attendance.`,
+            'alert-danger'
+        );
+
+        DOM.openQrScannerBtn.disabled = true;
+        showToast('Outside Tower 16 boundary!', 'error');
+    }
+}
+
+function onTowerGpsError(err) {
+    setCheckingGpsUI(false);
+    isGpsVerified = false;
+    DOM.openQrScannerBtn.disabled = true;
+
+    setAlert('GPS Error', 'Could not obtain GPS fix. Please ensure location is enabled in your browser.', 'alert-danger');
+    showToast('GPS Error: Please enable location', 'error');
+}
+
+function setCheckingGpsUI(isChecking) {
+    if (isChecking) {
+        DOM.verifyLocationBtn.disabled = true;
+        DOM.verifyBtnSpinner.classList.remove('hidden');
+        DOM.verifyBtnIcon.classList.add('hidden');
+        DOM.verifyBtnText.textContent = 'Verifying Tower GPS...';
+    } else {
+        DOM.verifyLocationBtn.disabled = false;
+        DOM.verifyBtnSpinner.classList.add('hidden');
+        DOM.verifyBtnIcon.classList.remove('hidden');
+        DOM.verifyBtnText.textContent = '1. Verify Tower 16 GPS';
+    }
+}
+
+function resetStudentVerificationUI() {
+    isGpsVerified = false;
+    currentStudentCoords = null;
+    lastCalculatedDistance = null;
+
+    DOM.openQrScannerBtn.disabled = true;
+    DOM.dispVerificationBadge.textContent = 'PENDING';
+    DOM.dispVerificationBadge.className = 'status-pill status-pill-pending';
+    DOM.dispStudentCoords.textContent = 'Not acquired yet';
+    DOM.dispDistance.textContent = '-- meters';
+
+    DOM.statLocationStatus.textContent = 'Not Verified';
+    DOM.statLocationStatus.className = 'stat-value text-muted';
+    DOM.statDistanceNote.textContent = 'Verify Tower 16 GPS first';
+
+    setAlert('Step 1: Verify GPS', 'Click "1. Verify Tower 16 GPS" to verify you are at Tower 16, then scan the Faculty QR code.', 'alert-info');
+}
+
+// =============================================================================
+// 7. QR CODE SCANNER & ATTENDANCE RECORDING (STEP 2)
+// =============================================================================
+function openQrScannerModal() {
+    if (!isGpsVerified) {
+        showToast('Please verify your GPS location first!', 'error');
+        return;
+    }
+
+    DOM.qrScannerModal.classList.remove('hidden');
+
+    // Initialize Html5Qrcode camera scanner
+    try {
+        if (!html5QrScanner) {
+            html5QrScanner = new Html5Qrcode("readerViewfinder");
+        }
+
+        const qrConfig = { fps: 10, qrbox: { width: 220, height: 220 } };
+        html5QrScanner.start(
+            { facingMode: "environment" },
+            qrConfig,
+            onQrCodeDetected
+        ).catch(err => {
+            console.log("Camera access not available or declined, fallback manual input active", err);
+        });
+    } catch (e) {
+        console.warn("Scanner init:", e);
+    }
+}
+
+function closeQrScannerModal() {
+    if (html5QrScanner) {
+        html5QrScanner.stop().catch(() => {}).finally(() => {
+            DOM.qrScannerModal.classList.add('hidden');
+        });
+    } else {
+        DOM.qrScannerModal.classList.add('hidden');
+    }
+}
+
+function onQrCodeDetected(scannedText) {
+    closeQrScannerModal();
+    validateAndRecordAttendance(scannedText);
+}
+
+function handleManualQrSubmit() {
+    const text = DOM.manualQrInput.value.trim();
+    if (!text) {
+        showToast('Please enter the scanned QR code token', 'error');
+        return;
+    }
+    closeQrScannerModal();
+    validateAndRecordAttendance(text);
+}
+
+// Quick simulation demo for viva
+function autoScanActiveQrDemo() {
+    if (!isGpsVerified) {
+        showToast('Please click "1. Verify Tower 16 GPS" first!', 'error');
+        return;
+    }
+
+    const payload = getSlotQrPayload(activeSlot);
+    showToast('Simulating classroom QR scan...', 'info');
+    setTimeout(() => {
+        validateAndRecordAttendance(payload);
+    }, 600);
+}
+
+/**
+ * Validates the scanned QR text against current active slot & records attendance
+ */
+function validateAndRecordAttendance(scannedText) {
+    if (!currentStudent) {
+        showToast('Please log in first', 'error');
+        return;
+    }
+
+    if (!isGpsVerified || lastCalculatedDistance === null) {
+        showToast('GPS verification failed or expired! Re-verify Tower 16 GPS.', 'error');
+        return;
+    }
+
+    const todayKey = getFormattedDateKey(new Date());
+
+    // Expected QR payload for active slot
+    const expectedPayload = getSlotQrPayload(activeSlot);
+
+    // Validate payload
+    const isValid = (scannedText.trim() === expectedPayload.trim()) || 
+                    (scannedText.includes(activeSlot.slotId) && scannedText.includes(activeSlot.qrSecretToken));
+
+    if (!isValid) {
+        setAlert(
+            'Invalid QR Code Scanned!',
+            `The scanned QR code does not match ${activeSlot.slotId} (${activeSlot.subjectName}) for today. Please scan the QR code projected on the classroom screen.`,
+            'alert-danger'
+        );
+        showToast('Invalid QR Code for this slot!', 'error');
+        return;
+    }
+
+    // Check Duplicate
+    if (hasMarkedAttendanceToday(currentStudent.roll, activeSlot.slotId, todayKey)) {
+        setAlert('Already Marked', `You have already marked attendance for ${activeSlot.slotId} today!`, 'alert-warning');
+        showToast('Already marked today!', 'info');
+        return;
+    }
+
+    const now = new Date();
+    const readableDate = now.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+    const readableTime = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+    // Build Record
+    const newRecord = {
+        id: 'ATT-' + Date.now(),
+        name: currentStudent.name,
+        roll: currentStudent.roll,
+        slotId: activeSlot.slotId,
+        subjectName: activeSlot.subjectName,
+        classroom: activeSlot.classroomId,
+        building: activeSlot.building,
+        floor: activeSlot.floor,
+        room: activeSlot.roomNumber,
+        dateKey: todayKey,
+        date: readableDate,
+        time: readableTime,
+        distance: Number(lastCalculatedDistance.toFixed(1)),
+        latitude: currentStudentCoords.lat,
+        longitude: currentStudentCoords.lng,
+        status: 'Present',
+        method: 'GPS + Classroom QR',
+        timestamp: now.getTime()
+    };
+
+    const records = getStoredAttendanceRecords();
+    records.unshift(newRecord);
+    localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(records));
+
+    DOM.openQrScannerBtn.disabled = true;
+
+    setAlert(
+        'Attendance Successfully Verified & Marked!',
+        `Recorded Present for ${currentStudent.name} (${currentStudent.roll}) in ${activeSlot.slotId} - ${activeSlot.subjectName} (${activeSlot.classroomId}) at ${readableTime}. Distance: ${lastCalculatedDistance.toFixed(1)}m.`,
+        'alert-success'
+    );
+    showToast(`Attendance marked for ${activeSlot.slotId}!`, 'success');
+
+    updateStudentDashboardMetrics();
+    renderStudentAttendanceTable();
+
+    // If Faculty is viewing in another tab, update roster too
+    renderFacultySlotRoster();
+}
+
+function hasMarkedAttendanceToday(roll, slotId, dateKey) {
+    const records = getStoredAttendanceRecords();
+    return records.some(r => r.roll.toUpperCase() === roll.toUpperCase() && r.slotId === slotId && r.dateKey === dateKey);
+}
+
+// =============================================================================
+// 8. STUDENT METRICS & HISTORY TABLE
+// =============================================================================
+function updateStudentDashboardMetrics() {
+    if (!currentStudent) return;
+
+    const allRecords = getStoredAttendanceRecords();
+    const studentRecords = allRecords.filter(r => r.roll.toUpperCase() === currentStudent.roll.toUpperCase());
+    const totalDays = studentRecords.length;
+
+    DOM.statTotalDays.textContent = totalDays;
+    const baseWorkingDays = CONFIG.totalAcademicWorkingDays || 90;
+    const percentage = Math.min(100, Math.round((totalDays / baseWorkingDays) * 100));
+    DOM.statPercentage.textContent = `${percentage}%`;
+    DOM.statWorkingDaysNote.textContent = `${totalDays} of ${baseWorkingDays} academic classes`;
+
+    const todayKey = getFormattedDateKey(new Date());
+    const todaySlotRecord = studentRecords.find(r => r.dateKey === todayKey && r.slotId === activeSlot.slotId);
+
+    if (todaySlotRecord) {
+        DOM.statTodayStatus.textContent = 'Present';
+        DOM.statTodayStatus.className = 'stat-value text-green';
+        DOM.statTodayTimeNote.textContent = `${todaySlotRecord.slotId} marked at ${todaySlotRecord.time}`;
+        DOM.todayStatusIconBox.className = 'stat-icon icon-green';
+        DOM.todayStatusIcon.className = 'fas fa-check-double';
+        DOM.openQrScannerBtn.disabled = true;
+    } else {
+        DOM.statTodayStatus.textContent = 'Not Marked';
+        DOM.statTodayStatus.className = 'stat-value text-amber';
+        DOM.statTodayTimeNote.textContent = `Verify GPS & scan ${activeSlot.slotId} QR`;
+        DOM.todayStatusIconBox.className = 'stat-icon icon-amber';
+        DOM.todayStatusIcon.className = 'fas fa-clock';
+    }
+}
+
+function renderStudentAttendanceTable() {
+    const allRecords = getStoredAttendanceRecords();
+    const searchTerm = DOM.searchInput.value.trim().toLowerCase();
+    const statusFilter = DOM.filterStatusSelect.value;
+
+    const filtered = allRecords.filter(r => {
+        if (statusFilter !== 'ALL' && r.status.toUpperCase() !== statusFilter) return false;
+        if (searchTerm) {
+            const str = `${r.name} ${r.roll} ${r.slotId} ${r.classroom} ${r.subjectName} ${r.date} ${r.time}`.toLowerCase();
+            return str.includes(searchTerm);
+        }
+        return true;
+    });
+
+    DOM.recordCounterBadge.textContent = `${filtered.length} Record${filtered.length === 1 ? '' : 's'}`;
+
+    if (filtered.length === 0) {
+        DOM.attendanceTableBody.innerHTML = '';
+        DOM.emptyHistoryState.classList.remove('hidden');
+        return;
+    }
+
+    DOM.emptyHistoryState.classList.add('hidden');
+
+    let rows = '';
+    filtered.forEach((item, index) => {
+        rows += `
+            <tr>
+                <td><strong>${index + 1}</strong></td>
+                <td><i class="fas fa-user-circle text-muted" style="margin-right: 6px;"></i>${escapeHTML(item.name)}</td>
+                <td><span style="font-family: monospace; font-weight: 700;">${escapeHTML(item.roll)}</span></td>
+                <td><span class="badge badge-info">${escapeHTML(item.slotId)}: ${escapeHTML(item.subjectName || '')}</span></td>
+                <td><span class="badge" style="background:#f1f5f9; font-family: monospace;">${escapeHTML(item.classroom)}</span></td>
+                <td>${escapeHTML(item.date)}</td>
+                <td>${escapeHTML(item.time)}</td>
+                <td><span class="text-green text-bold">${item.distance} m</span></td>
+                <td><span class="table-badge table-badge-present"><i class="fas fa-check"></i> ${escapeHTML(item.status)}</span></td>
+            </tr>
+        `;
+    });
+
+    DOM.attendanceTableBody.innerHTML = rows;
+}
+
+function clearAllStudentAttendance() {
+    if (confirm('Delete all attendance logs from localStorage?')) {
+        localStorage.removeItem(STORAGE_KEYS.RECORDS);
+        showToast('All logs deleted', 'info');
+        updateStudentDashboardMetrics();
+        renderStudentAttendanceTable();
+        renderFacultySlotRoster();
+    }
+}
+
+// =============================================================================
+// 9. LEAFLET MAP
+// =============================================================================
+function initLeafletMap() {
+    const coords = [CONFIG.collegeLat, CONFIG.collegeLng];
+    if (map) {
+        map.invalidateSize();
+        return;
+    }
+
+    map = L.map('map', { zoomControl: true }).setView(coords, 18);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors',
+        maxZoom: 19
+    }).addTo(map);
+
+    const icon = L.divIcon({
+        className: 'custom-map-icon college-pin-icon',
+        html: '<i class="fas fa-building" style="font-size: 14px; color: #fff;"></i>',
+        iconSize: [32, 32],
+        iconAnchor: [16, 16]
+    });
+
+    towerMarker = L.marker(coords, { icon }).addTo(map);
+    towerMarker.bindPopup(`
+        <div style="font-size: 13px; text-align: center;">
+            <strong style="color: #b91c1c;">${CONFIG.towerName}</strong><br>
+            <span>Saveetha Engineering College</span><br>
+            <span>Classroom: <strong>${activeSlot.classroomId}</strong></span>
+        </div>
+    `).openPopup();
+
+    geofenceCircle = L.circle(coords, {
+        color: '#1d4ed8',
+        fillColor: '#3b82f6',
+        fillOpacity: 0.18,
+        weight: 2,
+        radius: activeSlot.allowedRadiusMeters
+    }).addTo(map);
+}
+
+function updateMapStudentMarker(lat, lng, accuracy) {
+    if (!map) return;
+    const coords = [lat, lng];
+
+    const icon = L.divIcon({
+        className: 'custom-map-icon student-pin-icon',
+        html: '<i class="fas fa-user-graduate" style="font-size: 14px; color: #fff;"></i>',
+        iconSize: [34, 34],
+        iconAnchor: [17, 17]
+    });
+
+    if (studentMarker) map.removeLayer(studentMarker);
+    if (studentAccuracyCircle) map.removeLayer(studentAccuracyCircle);
+
+    studentMarker = L.marker(coords, { icon }).addTo(map);
+    studentMarker.bindPopup(`
+        <div style="font-size: 13px; text-align: center;">
+            <strong style="color: #15803d;">Your Location</strong><br>
+            <span>Distance: <strong>${lastCalculatedDistance.toFixed(1)}m</strong></span>
+        </div>
+    `).openPopup();
+
+    if (accuracy && accuracy > 0) {
+        studentAccuracyCircle = L.circle(coords, {
+            color: '#16a34a',
+            fillColor: '#86efac',
+            fillOpacity: 0.15,
+            weight: 1,
+            dashArray: '4, 4',
+            radius: Math.min(accuracy, 40)
+        }).addTo(map);
+    }
+
+    const group = new L.featureGroup([towerMarker, studentMarker, geofenceCircle]);
+    map.fitBounds(group.getBounds().pad(0.2));
+}
+
+// =============================================================================
+// 10. HAVERSINE & UTILITIES
+// =============================================================================
+function calculateHaversineDistance(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const toRad = a => (a * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+
+    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+              Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+              Math.sin(dLon / 2) * Math.sin(dLon / 2);
+
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+}
+
+function getFormattedDateKey(d) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+}
+
+function getStoredAttendanceRecords() {
+    const data = localStorage.getItem(STORAGE_KEYS.RECORDS);
+    if (!data) return [];
+    try { return JSON.parse(data); } catch (e) { return []; }
+}
+
+function setAlert(title, message, alertClass) {
+    DOM.alertBox.className = `alert-box ${alertClass}`;
+    DOM.alertTitle.textContent = title;
+    DOM.alertMessage.textContent = message;
+}
+
+function escapeHTML(str) {
+    if (!str) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
+let toastTimeout = null;
+function showToast(message, type = 'info') {
+    if (toastTimeout) clearTimeout(toastTimeout);
+    DOM.toastMessage.textContent = message;
+    DOM.toast.className = `toast toast-${type}`;
+    DOM.toast.classList.remove('hidden');
+    toastTimeout = setTimeout(() => { DOM.toast.classList.add('hidden'); }, 3500);
+}
