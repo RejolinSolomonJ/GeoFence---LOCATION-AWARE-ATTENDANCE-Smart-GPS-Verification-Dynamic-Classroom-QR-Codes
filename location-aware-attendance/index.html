@@ -16,8 +16,18 @@
     <!-- Leaflet CSS for OpenStreetMap -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
+    <!-- Progressive Web App (PWA) / Mobile Web App Meta & Manifest -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#1d4ed8">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="GeoAttendance">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+
     <!-- Application CSS -->
-    <link rel="stylesheet" href="style.css?v=7">
+    <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 
@@ -117,6 +127,9 @@
             </form>
 
             <div class="auth-footer">
+                <button type="button" id="loginPwaInstallBtn" class="btn btn-outline-primary btn-sm btn-block hidden" style="margin-bottom: 14px;">
+                    <i class="fas fa-download"></i> Install as Mobile App
+                </button>
                 <p><i class="fas fa-shield-alt"></i> Tower 16 GPS Geofence + Dynamic Slot QR Verification</p>
                 <span class="capstone-badge">Mobile Computing Capstone Project</span>
             </div>
@@ -177,6 +190,9 @@
                     </div>
                 </div>
                 <div class="topbar-right">
+                    <button id="pwaInstallBtn" class="btn btn-outline-primary btn-sm hidden">
+                        <i class="fas fa-download"></i> Install App
+                    </button>
                     <div class="date-badge">
                         <i class="far fa-calendar-alt"></i>
                         <span id="facultyDateDisplay">Today's Date</span>
@@ -405,6 +421,9 @@
                     </div>
                 </div>
                 <div class="topbar-right">
+                    <button id="pwaInstallBtn" class="btn btn-outline-primary btn-sm hidden">
+                        <i class="fas fa-download"></i> Install App
+                    </button>
                     <div class="date-badge">
                         <i class="far fa-calendar-alt"></i>
                         <span id="currentDateDisplay">Today's Date</span>

@@ -1578,3 +1578,50 @@ function showToast(message, type = 'info') {
     DOM.toast.classList.remove('hidden');
     toastTimeout = setTimeout(() => { DOM.toast.classList.add('hidden'); }, 3500);
 }
+
+// =============================================================================
+// PROGRESSIVE WEB APP (PWA) / MOBILE WEB APP SERVICE WORKER & INSTALL
+// =============================================================================
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js')
+            .then(reg => console.log('Mobile Web App Service Worker registered:', reg.scope))
+            .catch(err => console.log('Service Worker registration failed:', err));
+    });
+}
+
+let deferredPwaPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPwaPrompt = e;
+    
+    const pwaBtn = document.getElementById('pwaInstallBtn');
+    const loginPwaBtn = document.getElementById('loginPwaInstallBtn');
+    if (pwaBtn) pwaBtn.classList.remove('hidden');
+    if (loginPwaBtn) loginPwaBtn.classList.remove('hidden');
+});
+
+function triggerPwaInstall() {
+    if (deferredPwaPrompt) {
+        deferredPwaPrompt.prompt();
+        deferredPwaPrompt.userChoice.then((choiceResult) => {
+            if (choiceResult.outcome === 'accepted') {
+                showToast('Installing GeoAttendance to home screen...', 'success');
+            }
+            deferredPwaPrompt = null;
+            const pwaBtn = document.getElementById('pwaInstallBtn');
+            const loginPwaBtn = document.getElementById('loginPwaInstallBtn');
+            if (pwaBtn) pwaBtn.classList.add('hidden');
+            if (loginPwaBtn) loginPwaBtn.classList.add('hidden');
+        });
+    } else {
+        showToast('To install: Open browser menu (⋮ or Share) and select "Add to Home screen"', 'info');
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const pwaBtn = document.getElementById('pwaInstallBtn');
+    const loginPwaBtn = document.getElementById('loginPwaInstallBtn');
+    if (pwaBtn) pwaBtn.addEventListener('click', triggerPwaInstall);
+    if (loginPwaBtn) loginPwaBtn.addEventListener('click', triggerPwaInstall);
+});
