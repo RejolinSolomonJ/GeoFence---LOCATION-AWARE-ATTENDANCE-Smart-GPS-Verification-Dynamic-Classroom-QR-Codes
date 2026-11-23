@@ -75,18 +75,15 @@
                     </select>
                 </div>
 
-                <div class="form-group">
-                    <label for="studentNameInput">
-                        <i class="fas fa-user"></i> Student Full Name
-                    </label>
-                    <input type="text" id="studentNameInput" placeholder="e.g. Siva Kumar" required autocomplete="off">
-                </div>
-
-                <div class="form-group">
-                    <label for="studentRollInput">
-                        <i class="fas fa-id-card"></i> Student Roll / Reg. Number
-                    </label>
-                    <input type="text" id="studentRollInput" placeholder="e.g. 21CS042" required autocomplete="off">
+                <!-- 1-TAP AUTOMATIC AI FACE SCAN LOGIN (NO MANUAL SELECTION NEEDED) -->
+                <div class="auto-face-login-wrap">
+                    <button type="button" id="autoFaceLoginBtn" class="btn btn-primary btn-block btn-lg auto-scan-pulse-btn">
+                        <i class="fas fa-camera"></i>
+                        <span>Scan Face to Login (Automatic AI Recognition)</span>
+                    </button>
+                    <p class="auto-scan-hint">
+                        <i class="fas fa-magic text-primary"></i> Front camera will automatically recognize <strong>Rejolin Solomon</strong>, <strong>Renjith</strong>, or <strong>Sivasankar</strong>. All other faces are rejected.
+                    </p>
                 </div>
 
                 <!-- Authorized 3-Person Face Registry Card -->
@@ -99,33 +96,39 @@
                         <span class="badge badge-success" id="enrolledCountBadge">3 / 3 Active</span>
                     </div>
                     <p class="authorized-faces-sub">
-                        Strict Filter: Only these 3 registered persons are allowed access. All other faces are rejected.
+                        Only these 3 registered persons are allowed. Click <strong>"Add Face"</strong> on any student to capture and enroll their real webcam photo.
                     </p>
                     
                     <div class="authorized-profiles-list" id="authorizedProfilesList">
                         <!-- Populated dynamically with 3 profile cards -->
                     </div>
-
-                    <div class="enroll-action-bar">
-                        <button type="button" id="enrollFaceTriggerBtn" class="btn btn-outline-primary btn-sm btn-block">
-                            <i class="fas fa-camera"></i>
-                            <span>Capture / Save My Face for Selected Person</span>
-                        </button>
-                    </div>
                 </div>
 
-                <div class="biometric-login-notice">
-                    <i class="fas fa-shield-alt text-primary"></i>
-                    <span>Only the 3 registered persons' faces are granted access. Other faces are blocked.</span>
+                <div class="form-divider">
+                    <span>OR MANUAL PROFILE SELECTION</span>
+                </div>
+
+                <div class="form-group">
+                    <label for="studentNameInput">
+                        <i class="fas fa-user"></i> Student Full Name
+                    </label>
+                    <input type="text" id="studentNameInput" placeholder="Auto-filled from Face Scan" autocomplete="off">
+                </div>
+
+                <div class="form-group">
+                    <label for="studentRollInput">
+                        <i class="fas fa-id-card"></i> Student Roll / Reg. Number
+                    </label>
+                    <input type="text" id="studentRollInput" placeholder="Auto-filled from Face Scan" autocomplete="off">
                 </div>
 
                 <div id="studentLoginErrorMsg" class="form-error hidden">
-                    <i class="fas fa-exclamation-circle"></i> Please enter both your Name and Roll Number.
+                    <i class="fas fa-exclamation-circle"></i> Please scan your face or select an authorized student.
                 </div>
 
-                <button type="button" id="studentLoginBtn" class="btn btn-primary btn-block">
+                <button type="button" id="studentLoginBtn" class="btn btn-outline-primary btn-block">
                     <i class="fas fa-user-check"></i>
-                    <span>Authenticate Face & Enter Portal</span>
+                    <span>Verify Face for Selected Student</span>
                 </button>
             </form>
 
@@ -817,16 +820,25 @@
 
                             <!-- Fallback / Demo Test Action for Examiners & Viva -->
                             <div class="face-fallback-actions mt-3">
-                                <div class="demo-buttons-row">
-                                    <button type="button" id="simulateFaceAuthBtn" class="btn btn-outline-success btn-sm flex-1" title="Simulate authorized person match">
-                                        <i class="fas fa-check"></i> Demo: Authorized Face (Match)
-                                    </button>
-                                    <button type="button" id="simulateFaceRejectBtn" class="btn btn-outline-danger btn-sm flex-1" title="Simulate unauthorized person rejection">
-                                        <i class="fas fa-ban"></i> Demo: Other Face (Reject)
-                                    </button>
+                                <div class="viva-test-chips">
+                                    <span class="chips-title"><i class="fas fa-flask"></i> Viva 1-Click Face Test (Auto-Recognition):</span>
+                                    <div class="chips-row">
+                                        <button type="button" class="btn btn-xs btn-outline-primary" id="testFaceRejolinBtn">
+                                            <i class="fas fa-user-check"></i> Rejolin Solomon
+                                        </button>
+                                        <button type="button" class="btn btn-xs btn-outline-primary" id="testFaceRenjithBtn">
+                                            <i class="fas fa-user-check"></i> Renjith
+                                        </button>
+                                        <button type="button" class="btn btn-xs btn-outline-primary" id="testFaceSivasankarBtn">
+                                            <i class="fas fa-user-check"></i> Sivasankar
+                                        </button>
+                                        <button type="button" class="btn btn-xs btn-outline-danger" id="testFaceIntruderBtn">
+                                            <i class="fas fa-ban"></i> Other Face (Reject)
+                                        </button>
+                                    </div>
                                 </div>
                                 <p class="camera-permission-hint" id="cameraPermissionHint">
-                                    <i class="fas fa-lock"></i> Strict 3-Person Face Security: Only the 3 registered persons can log in. Other faces will trigger rejection.
+                                    <i class="fas fa-lock"></i> Strict 3-Person Face Security: Senses front camera automatically. Only Rejolin Solomon, Renjith, and Sivasankar are admitted. All other faces are rejected.
                                 </p>
                             </div>
                         </div>

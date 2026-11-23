@@ -17,19 +17,23 @@ This project implements a complete **Two-Tier Hybrid Geofenced Attendance System
 
 ## 🌟 Architecture & Key Features
 
-### 1. Dual Portal Login & Strict 3-Person Biometric Face Filter
-- **Student Portal**: Strict biometric access restricted to **only 3 authorized registered students** (Person 1, Person 2, Person 3).
-  * **Person 1:** `Rejolin Solomon J` (`21CS042`)
-  * **Person 2:** `Siva Kumar` (`21CS043`)
-  * **Person 3:** `Priya Sharma` (`21CS044`)
-- **Interactive Face Enrollment**:
-  * Students can click **"Save & Register This Face for [Name]"** to capture their real webcam snapshot and 16-point normalized biometric vector directly into their slot.
-  * 1-click profile quick-select auto-populates the login form.
-- **Biometric Matching & Intruder Rejection Engine**:
-  * Real-time cosine similarity calculation between the live front camera frame and enrolled profile vectors.
-  * **Authorized Face ($\ge 75\%$ match):** Green HUD lock-in, progress advances to 100%, plays success chime, grants portal login.
-  * **Unauthorized / Other Faces (< 60% match):** Triggers red alert HUD, sounds audio buzzer, displays **Access Denied: Unauthorized Face** security block!
-  * **Viva Evaluation Demos:** Includes dual buttons: **Demo: Authorized Face (Match)** and **Demo: Other Face (Reject)** for examiners.
+### 1. Dual Portal Login & 3-Person Automatic AI Face Recognition
+- **Automatic 1-Tap AI Face Login**: Students do not need to manually select their name.
+  * Tapping **"Scan Face to Login (Automatic AI Recognition)"** activates the front camera.
+  * The system actively compares the sensed face against the **3 enrolled authorized students**:
+    1. **`Rejolin Solomon`** (`21CS042`)
+    2. **`Renjith`** (`21CS043`)
+    3. **`Sivasankar`** (`21CS044`)
+  * **Automatic Recognition:** When any of these 3 persons is sensed, the AI automatically identifies them, announces their identity (e.g. `Identified: Renjith (Match: 91%)`), and logs them in immediately!
+  * **Intruder Rejection:** Any other face is strictly blocked with a **Red Alert HUD**, **Audio Rejection Buzzer**, and an **Access Denied: Unauthorized Face** security overlay.
+- **Dedicated Face Enrollment Option**:
+  * Each of the 3 students has an **"Add Face"** button to capture and save their live webcam snapshot and 16-point biometric feature vector directly into their slot.
+- **Viva 1-Click Evaluation Chips**:
+  * Includes 1-click test chips for examiners:
+    * `Rejolin Solomon` (Auto-identifies & logs in)
+    * `Renjith` (Auto-identifies & logs in)
+    * `Sivasankar` (Auto-identifies & logs in)
+    * `Other Face (Reject)` (Demonstrates intruder block & buzzer)
 - **Faculty Admin Portal**: Login with Faculty ID (`FACULTY01`) and Password (`admin`).
 
 ### 2. Multi-Slot Lecture & Classroom Scheduling (Slots A – H)

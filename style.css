@@ -3069,3 +3069,117 @@ button:active, .btn:active, .slot-btn:active, .role-tab:active, .bottom-nav-item
 .flex-1 {
     flex: 1;
 }
+
+/* 1-Tap Auto AI Face Scan Button */
+.auto-face-login-wrap {
+    margin-bottom: 14px;
+}
+
+.auto-scan-pulse-btn {
+    background: linear-gradient(135deg, #1d4ed8, #2563eb);
+    padding: 14px 18px !important;
+    font-size: 0.98rem !important;
+    font-weight: 700 !important;
+    border-radius: var(--radius-md) !important;
+    box-shadow: 0 4px 15px rgba(37, 99, 235, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    animation: autoScanPulse 2.5s infinite ease-in-out;
+}
+
+@keyframes autoScanPulse {
+    0%, 100% {
+        box-shadow: 0 4px 15px rgba(37, 99, 235, 0.35);
+    }
+    50% {
+        box-shadow: 0 4px 25px rgba(37, 99, 235, 0.65), 0 0 0 4px rgba(37, 99, 235, 0.15);
+    }
+}
+
+.auto-scan-hint {
+    font-size: 0.74rem;
+    color: var(--text-muted);
+    text-align: center;
+    margin-top: 6px;
+    line-height: 1.35;
+}
+
+.form-divider {
+    display: flex;
+    align-items: center;
+    text-align: center;
+    margin: 14px 0 12px 0;
+}
+
+.form-divider::before, .form-divider::after {
+    content: '';
+    flex: 1;
+    border-bottom: 1px dashed #cbd5e1;
+}
+
+.form-divider span {
+    padding: 0 10px;
+    font-size: 0.68rem;
+    color: #94a3b8;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+}
+
+/* Viva Test Chips in Modal */
+.viva-test-chips {
+    background-color: #f8fafc;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 8px 10px;
+    text-align: left;
+}
+
+.chips-title {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+}
+
+.chips-row {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+}
+
+.btn-xs {
+    padding: 5px 8px;
+    font-size: 0.72rem;
+    border-radius: var(--radius-sm);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    font-weight: 600;
+}
+
+/* Small add face button inside each profile item */
+.btn-enroll-thumb {
+    padding: 4px 8px;
+    font-size: 0.7rem;
+    border-radius: 4px;
+    border: 1px solid var(--primary-blue);
+    background-color: #eff6ff;
+    color: var(--primary-blue);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 600;
+    transition: all 0.2s ease;
+    margin-left: 6px;
+    flex-shrink: 0;
+}
+
+.btn-enroll-thumb:hover {
+    background-color: var(--primary-blue);
+    color: #ffffff;
+}

@@ -280,6 +280,13 @@ const DOM = {
     faceAuthRejectOverlay: document.getElementById('faceAuthRejectOverlay'),
     retryFaceAuthBtn: document.getElementById('retryFaceAuthBtn'),
     matchScoreText: document.getElementById('matchScoreText'),
+    autoFaceLoginBtn: document.getElementById('autoFaceLoginBtn'),
+    faceAuthModalTitle: document.getElementById('faceAuthModalTitle'),
+    faceAuthModalSub: document.getElementById('faceAuthModalSub'),
+    testFaceRejolinBtn: document.getElementById('testFaceRejolinBtn'),
+    testFaceRenjithBtn: document.getElementById('testFaceRenjithBtn'),
+    testFaceSivasankarBtn: document.getElementById('testFaceSivasankarBtn'),
+    testFaceIntruderBtn: document.getElementById('testFaceIntruderBtn'),
 
     // Faculty Dashboard
     facultyDashboardSection: document.getElementById('facultyDashboardSection'),
@@ -606,9 +613,38 @@ function setupEventListeners() {
     // Mobile Bottom Navigation
     setupMobileBottomNav();
 
+    // 1-Tap Auto AI Face Scan Login (Automatic Recognition - No manual selection needed)
+    if (DOM.autoFaceLoginBtn) {
+        DOM.autoFaceLoginBtn.addEventListener('click', () => {
+            const slotId = DOM.studentSlotLoginSelect ? DOM.studentSlotLoginSelect.value : CONFIG.slots[0].slotId;
+            const chosenSlot = CONFIG.slots.find(s => s.slotId === slotId) || CONFIG.slots[0];
+            openFaceAuthModal({ slot: chosenSlot }, null, 'AUTO');
+        });
+    }
+
     // Face Biometrics & 3-Person Registry Listeners
     if (DOM.closeFaceAuthBtn) {
         DOM.closeFaceAuthBtn.addEventListener('click', closeFaceAuthModal);
+    }
+    if (DOM.testFaceRejolinBtn) {
+        DOM.testFaceRejolinBtn.addEventListener('click', () => {
+            FaceAuthEngine.simulateProfileMatch(1);
+        });
+    }
+    if (DOM.testFaceRenjithBtn) {
+        DOM.testFaceRenjithBtn.addEventListener('click', () => {
+            FaceAuthEngine.simulateProfileMatch(2);
+        });
+    }
+    if (DOM.testFaceSivasankarBtn) {
+        DOM.testFaceSivasankarBtn.addEventListener('click', () => {
+            FaceAuthEngine.simulateProfileMatch(3);
+        });
+    }
+    if (DOM.testFaceIntruderBtn) {
+        DOM.testFaceIntruderBtn.addEventListener('click', () => {
+            FaceAuthEngine.simulateRejection();
+        });
     }
     if (DOM.simulateFaceAuthBtn) {
         DOM.simulateFaceAuthBtn.addEventListener('click', () => {
@@ -628,16 +664,6 @@ function setupEventListeners() {
     if (DOM.saveFaceNowBtn) {
         DOM.saveFaceNowBtn.addEventListener('click', () => {
             FaceAuthEngine.captureAndSaveCurrentFace();
-        });
-    }
-    if (DOM.enrollFaceTriggerBtn) {
-        DOM.enrollFaceTriggerBtn.addEventListener('click', () => {
-            const name = (DOM.studentNameInput.value || '').trim() || 'Rejolin Solomon J';
-            const roll = (DOM.studentRollInput.value || '').trim().toUpperCase() || '21CS042';
-            let profile = FaceRegistryManager.findProfileByNameOrRoll(name, roll);
-            if (!profile) profile = FaceRegistryManager.getProfileBySlot(1);
-            openFaceAuthModal({ name, roll, slot: CONFIG.slots[0] }, profile);
-            showToast('Front camera active: Look into camera and click "Save & Register This Face"', 'info');
         });
     }
 }
@@ -729,9 +755,10 @@ function switchLoginTab(role) {
 
 // =============================================================================
 // AUTHORIZED 3-PERSON BIOMETRIC REGISTRY MANAGER
+// (Rejolin Solomon, Renjith, Sivasankar)
 // =============================================================================
 const FaceRegistryManager = {
-    STORAGE_KEY: 'geo_attendance_authorized_profiles_v3',
+    STORAGE_KEY: 'geo_attendance_authorized_profiles_v4',
     profiles: [],
 
     init() {
@@ -740,13 +767,45 @@ const FaceRegistryManager = {
             try {
                 this.profiles = JSON.parse(stored);
             } catch (e) {
-                this.profiles = [...CONFIG.authorizedProfiles];
+                this.profiles = this.getDefaultProfiles();
             }
         } else {
-            this.profiles = [...CONFIG.authorizedProfiles];
+            this.profiles = this.getDefaultProfiles();
             this.save();
         }
         this.renderRegistryUI();
+    },
+
+    getDefaultProfiles() {
+        return [
+            {
+                slot: 1,
+                id: "AUTH-01",
+                name: "Rejolin Solomon",
+                roll: "21CS042",
+                enrolled: true,
+                photoUrl: "",
+                featureVector: [0.68, 0.45, 0.38, 0.74, 0.65, 0.43, 0.36, 0.72, 0.69, 0.46, 0.39, 0.75, 0.67, 0.44, 0.37, 0.73]
+            },
+            {
+                slot: 2,
+                id: "AUTH-02",
+                name: "Renjith",
+                roll: "21CS043",
+                enrolled: true,
+                photoUrl: "",
+                featureVector: [0.60, 0.38, 0.31, 0.66, 0.58, 0.36, 0.29, 0.64, 0.61, 0.39, 0.32, 0.67, 0.59, 0.37, 0.30, 0.65]
+            },
+            {
+                slot: 3,
+                id: "AUTH-03",
+                name: "Sivasankar",
+                roll: "21CS044",
+                enrolled: true,
+                photoUrl: "",
+                featureVector: [0.74, 0.52, 0.43, 0.80, 0.72, 0.50, 0.41, 0.78, 0.75, 0.53, 0.44, 0.81, 0.73, 0.51, 0.42, 0.79]
+            }
+        ];
     },
 
     save() {
@@ -754,7 +813,7 @@ const FaceRegistryManager = {
     },
 
     getProfileBySlot(slot) {
-        return this.profiles.find(p => p.slot === slot);
+        return this.profiles.find(p => p.slot === slot) || this.profiles[0];
     },
 
     findProfileByNameOrRoll(name, roll) {
@@ -812,12 +871,24 @@ const FaceRegistryManager = {
                     </div>
                     <span class="profile-roll">Roll: ${escapeHTML(profile.roll)}</span>
                 </div>
-                <span class="profile-status-badge ${profile.enrolled ? 'enrolled' : 'empty'}">
-                    <i class="fas ${profile.enrolled ? 'fa-check-circle' : 'fa-clock'}"></i>
-                    ${profile.enrolled ? 'Enrolled' : 'Pending'}
-                </span>
+                <button type="button" class="btn-enroll-thumb" title="Add / Update Webcam Face for ${profile.name}">
+                    <i class="fas fa-camera"></i>
+                    <span>${hasPhoto ? 'Update Face' : 'Add Face'}</span>
+                </button>
             `;
 
+            // Add Face Button Handler
+            const addFaceBtn = item.querySelector('.btn-enroll-thumb');
+            if (addFaceBtn) {
+                addFaceBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const slotId = DOM.studentSlotLoginSelect ? DOM.studentSlotLoginSelect.value : CONFIG.slots[0].slotId;
+                    const chosenSlot = CONFIG.slots.find(s => s.slotId === slotId) || CONFIG.slots[0];
+                    openFaceAuthModal({ name: profile.name, roll: profile.roll, slot: chosenSlot }, profile, 'ENROLL');
+                });
+            }
+
+            // Click Profile Row: Auto-fill inputs
             item.addEventListener('click', () => {
                 document.querySelectorAll('.auth-profile-item').forEach(el => el.classList.remove('active'));
                 item.classList.add('active');
@@ -839,19 +910,20 @@ const FaceRegistryManager = {
 
 function handleStudentLogin() {
     const slotId = DOM.studentSlotLoginSelect ? DOM.studentSlotLoginSelect.value : CONFIG.slots[0].slotId;
-    const name = DOM.studentNameInput.value.trim();
-    const roll = DOM.studentRollInput.value.trim().toUpperCase();
+    const name = (DOM.studentNameInput.value || '').trim();
+    const roll = (DOM.studentRollInput.value || '').trim().toUpperCase();
 
+    // If inputs are empty, trigger Automatic AI Face Recognition!
     if (!name || !roll) {
-        DOM.studentLoginErrorMsg.textContent = 'Please enter both your Name and Roll Number.';
-        DOM.studentLoginErrorMsg.classList.remove('hidden');
+        const chosenSlot = CONFIG.slots.find(s => s.slotId === slotId) || CONFIG.slots[0];
+        openFaceAuthModal({ slot: chosenSlot }, null, 'AUTO');
         return;
     }
 
     // Strict 3-Person Verification
     const matchedProfile = FaceRegistryManager.findProfileByNameOrRoll(name, roll);
     if (!matchedProfile) {
-        DOM.studentLoginErrorMsg.innerHTML = '<i class="fas fa-ban"></i> <strong>Access Denied:</strong> Only the 3 registered persons (Person 1, Person 2, Person 3) are authorized in this system. Select an authorized profile or enroll your face.';
+        DOM.studentLoginErrorMsg.innerHTML = '<i class="fas fa-ban"></i> <strong>Access Denied:</strong> Only the 3 registered persons (Rejolin Solomon, Renjith, Sivasankar) are authorized. Please click "Scan Face to Login" for automatic detection.';
         DOM.studentLoginErrorMsg.classList.remove('hidden');
         showToast('Unauthorized Person: Not in the 3 registered profiles!', 'error');
         return;
@@ -860,16 +932,17 @@ function handleStudentLogin() {
 
     const chosenSlot = CONFIG.slots.find(s => s.slotId === slotId) || CONFIG.slots[0];
 
-    // Trigger Front Camera Face Biometric Sensing Modal
+    // Trigger Face Auth in Verify Mode
     openFaceAuthModal({
         name,
         roll,
         slot: chosenSlot
-    }, matchedProfile);
+    }, matchedProfile, 'VERIFY');
 }
 
 // =============================================================================
-// FRONT CAMERA FACE BIOMETRIC SENSING & LIVENESS ENGINE (WITH 3-PERSON MATCH/REJECT)
+// FRONT CAMERA FACE BIOMETRIC SENSING & LIVENESS ENGINE
+// (Automatic 3-Person Identification + Intruder Rejection)
 // =============================================================================
 const FaceAuthEngine = {
     stream: null,
@@ -877,8 +950,10 @@ const FaceAuthEngine = {
     canvasEl: null,
     ctx: null,
     animFrameId: null,
+    mode: 'AUTO', // 'AUTO', 'ENROLL', or 'VERIFY'
     candidate: null,
     matchedProfile: null,
+    chosenSlot: null,
     confidence: 0,
     mismatchFrames: 0,
     isRejected: false,
@@ -934,9 +1009,11 @@ const FaceAuthEngine = {
         } catch (e) {}
     },
 
-    async start(candidate, profile) {
+    async start(candidate, profile, mode = 'AUTO') {
+        this.mode = mode;
         this.candidate = candidate;
         this.matchedProfile = profile;
+        this.chosenSlot = (candidate && candidate.slot) ? candidate.slot : CONFIG.slots[0];
         this.confidence = 0;
         this.mismatchFrames = 0;
         this.isRejected = false;
@@ -949,8 +1026,29 @@ const FaceAuthEngine = {
         if (successOverlay) successOverlay.classList.add('hidden');
         if (rejectOverlay) rejectOverlay.classList.add('hidden');
 
-        if (DOM.saveFaceStudentName) {
-            DOM.saveFaceStudentName.textContent = candidate.name;
+        // Configure Modal UI depending on Mode
+        if (this.mode === 'ENROLL') {
+            if (DOM.faceAuthModalTitle) DOM.faceAuthModalTitle.textContent = `Enroll Face: ${profile.name}`;
+            if (DOM.faceAuthModalSub) DOM.faceAuthModalSub.textContent = 'Position face inside the frame and click Capture';
+            if (DOM.faceAuthCandidateName) DOM.faceAuthCandidateName.textContent = profile.name;
+            if (DOM.faceAuthCandidateRoll) DOM.faceAuthCandidateRoll.textContent = profile.roll;
+            if (DOM.faceAuthSlotBadge) DOM.faceAuthSlotBadge.textContent = `Person #${profile.slot}`;
+            if (DOM.saveFacePromptBox) DOM.saveFacePromptBox.classList.remove('hidden');
+            if (DOM.saveFaceStudentName) DOM.saveFaceStudentName.textContent = profile.name;
+        } else if (this.mode === 'AUTO') {
+            if (DOM.faceAuthModalTitle) DOM.faceAuthModalTitle.textContent = 'Automatic AI Face Recognition';
+            if (DOM.faceAuthModalSub) DOM.faceAuthModalSub.textContent = 'Looking for Rejolin Solomon, Renjith, or Sivasankar...';
+            if (DOM.faceAuthCandidateName) DOM.faceAuthCandidateName.textContent = 'Auto-Detecting Authorized Face...';
+            if (DOM.faceAuthCandidateRoll) DOM.faceAuthCandidateRoll.textContent = '1 of 3';
+            if (DOM.faceAuthSlotBadge) DOM.faceAuthSlotBadge.textContent = 'Automatic Scan';
+            if (DOM.saveFacePromptBox) DOM.saveFacePromptBox.classList.add('hidden');
+        } else {
+            if (DOM.faceAuthModalTitle) DOM.faceAuthModalTitle.textContent = `Verifying: ${profile.name}`;
+            if (DOM.faceAuthModalSub) DOM.faceAuthModalSub.textContent = 'Confirming face match against registered biometric template';
+            if (DOM.faceAuthCandidateName) DOM.faceAuthCandidateName.textContent = profile.name;
+            if (DOM.faceAuthCandidateRoll) DOM.faceAuthCandidateRoll.textContent = profile.roll;
+            if (DOM.faceAuthSlotBadge) DOM.faceAuthSlotBadge.textContent = `Person #${profile.slot}`;
+            if (DOM.saveFacePromptBox) DOM.saveFacePromptBox.classList.add('hidden');
         }
 
         try {
@@ -975,7 +1073,7 @@ const FaceAuthEngine = {
             this.updateUI(0, false, false, 'Camera permission needed or webcam unavailable.', 'No Camera', '--%');
             const hint = document.getElementById('cameraPermissionHint');
             if (hint) {
-                hint.innerHTML = '<i class="fas fa-exclamation-triangle text-amber"></i> Camera unavailable. Use Demo buttons below to test Authorized vs Rejected face.';
+                hint.innerHTML = '<i class="fas fa-exclamation-triangle text-amber"></i> Camera unavailable. Use Viva 1-Click Face Test chips below to demonstrate.';
             }
         }
     },
@@ -990,35 +1088,97 @@ const FaceAuthEngine = {
 
             if (analysis.personPresent) {
                 const liveVector = this.extractVectorFromImageData(imgData);
-                const similarity = this.calculateSimilarity(liveVector, this.matchedProfile ? this.matchedProfile.featureVector : null);
-                const simPercent = Math.round(similarity * 100);
 
-                if (similarity >= 0.65) {
-                    this.mismatchFrames = Math.max(0, this.mismatchFrames - 2);
-                    this.confidence = Math.min(100, this.confidence + 6);
-                    this.updateUI(
-                        this.confidence, 
-                        true, 
-                        false, 
-                        `Authorized Face: ${this.candidate.name} (Match: ${simPercent}%)`, 
-                        'Live Person', 
-                        `${simPercent}%`
-                    );
+                if (this.mode === 'ENROLL') {
+                    // In Enroll mode, person is detected and ready to save
+                    this.updateUI(85, true, false, `Face detected for ${this.matchedProfile.name}! Click "Save & Register"`, 'Live Person', 'Ready');
+                } else if (this.mode === 'AUTO') {
+                    // Compare against ALL 3 enrolled profiles simultaneously!
+                    let bestMatch = null;
+                    let highestSim = -1;
+
+                    FaceRegistryManager.profiles.forEach(p => {
+                        const sim = this.calculateSimilarity(liveVector, p.featureVector);
+                        if (sim > highestSim) {
+                            highestSim = sim;
+                            bestMatch = p;
+                        }
+                    });
+
+                    const simPercent = Math.round(highestSim * 100);
+
+                    if (highestSim >= 0.65 && bestMatch) {
+                        // Found authorized match among the 3!
+                        this.mismatchFrames = Math.max(0, this.mismatchFrames - 2);
+                        this.confidence = Math.min(100, this.confidence + 8);
+                        this.candidate = {
+                            name: bestMatch.name,
+                            roll: bestMatch.roll,
+                            slot: this.chosenSlot
+                        };
+                        this.matchedProfile = bestMatch;
+
+                        if (DOM.faceAuthCandidateName) DOM.faceAuthCandidateName.textContent = bestMatch.name;
+                        if (DOM.faceAuthCandidateRoll) DOM.faceAuthCandidateRoll.textContent = bestMatch.roll;
+
+                        this.updateUI(
+                            this.confidence, 
+                            true, 
+                            false, 
+                            `Identified: ${bestMatch.name} (Match: ${simPercent}%)`, 
+                            'Authorized Person', 
+                            `${simPercent}%`
+                        );
+                    } else {
+                        // Unauthorized Face / Intruder!
+                        this.mismatchFrames++;
+                        this.confidence = Math.max(0, this.confidence - 4);
+                        this.updateUI(
+                            this.confidence, 
+                            false, 
+                            true, 
+                            `Unauthorized Face! Match: ${simPercent}% (< 75%)`, 
+                            'Intruder / Unknown', 
+                            `${simPercent}%`
+                        );
+
+                        if (this.mismatchFrames > 25) {
+                            this.triggerRejection('Unauthorized face detected! System only admits Rejolin Solomon, Renjith, and Sivasankar.');
+                            return;
+                        }
+                    }
                 } else {
-                    this.mismatchFrames++;
-                    this.confidence = Math.max(0, this.confidence - 4);
-                    this.updateUI(
-                        this.confidence, 
-                        false, 
-                        true, 
-                        `Unauthorized Face! Match: ${simPercent}% (< 75%)`, 
-                        'Unknown Face', 
-                        `${simPercent}%`
-                    );
+                    // Verify Mode for specific candidate
+                    const sim = this.calculateSimilarity(liveVector, this.matchedProfile ? this.matchedProfile.featureVector : null);
+                    const simPercent = Math.round(sim * 100);
 
-                    if (this.mismatchFrames > 25) {
-                        this.triggerRejection(`Face does not match registered profile "${this.candidate.name}"!`);
-                        return;
+                    if (sim >= 0.65) {
+                        this.mismatchFrames = Math.max(0, this.mismatchFrames - 2);
+                        this.confidence = Math.min(100, this.confidence + 7);
+                        this.updateUI(
+                            this.confidence, 
+                            true, 
+                            false, 
+                            `Authorized: ${this.candidate.name} (Match: ${simPercent}%)`, 
+                            'Live Person', 
+                            `${simPercent}%`
+                        );
+                    } else {
+                        this.mismatchFrames++;
+                        this.confidence = Math.max(0, this.confidence - 4);
+                        this.updateUI(
+                            this.confidence, 
+                            false, 
+                            true, 
+                            `Unauthorized Face! Match: ${simPercent}% (< 75%)`, 
+                            'Mismatch', 
+                            `${simPercent}%`
+                        );
+
+                        if (this.mismatchFrames > 25) {
+                            this.triggerRejection(`Face does not match registered profile "${this.candidate.name}"!`);
+                            return;
+                        }
                     }
                 }
             } else {
@@ -1033,7 +1193,7 @@ const FaceAuthEngine = {
                 );
             }
 
-            if (this.confidence >= 100) {
+            if (this.confidence >= 100 && this.mode !== 'ENROLL') {
                 this.completeVerification();
                 return;
             }
@@ -1143,14 +1303,18 @@ const FaceAuthEngine = {
         const vector = this.extractVectorFromImageData(imgData);
 
         const slot = this.matchedProfile ? this.matchedProfile.slot : 1;
-        const updated = FaceRegistryManager.enrollProfileFace(slot, this.candidate.name, this.candidate.roll, dataUrl, vector);
+        const targetName = this.candidate ? this.candidate.name : this.matchedProfile.name;
+        const targetRoll = this.candidate ? this.candidate.roll : this.matchedProfile.roll;
+
+        const updated = FaceRegistryManager.enrollProfileFace(slot, targetName, targetRoll, dataUrl, vector);
         this.matchedProfile = updated;
 
-        showToast(`Face captured and saved successfully for "${this.candidate.name}"!`, 'success');
+        showToast(`Face captured and saved successfully for "${targetName}"!`, 'success');
         this.playSuccessChime();
 
-        this.confidence = 60;
-        this.mismatchFrames = 0;
+        setTimeout(() => {
+            closeFaceAuthModal();
+        }, 1000);
     },
 
     triggerRejection(reason) {
@@ -1161,12 +1325,12 @@ const FaceAuthEngine = {
         }
 
         this.playRejectBuzzer();
-        this.updateUI(0, false, true, 'REJECTED: Unauthorized Person', 'Intruder', '35%');
+        this.updateUI(0, false, true, 'REJECTED: Unauthorized Person', 'Intruder', '32%');
 
         const rejectOverlay = document.getElementById('faceAuthRejectOverlay');
         const rejectSub = document.getElementById('faceAuthRejectSub');
         if (rejectSub) {
-            rejectSub.textContent = reason || 'Face does not match any of the 3 authorized profiles!';
+            rejectSub.textContent = reason || 'Face does not match Rejolin Solomon, Renjith, or Sivasankar!';
         }
         if (rejectOverlay) rejectOverlay.classList.remove('hidden');
     },
@@ -1181,28 +1345,45 @@ const FaceAuthEngine = {
         this.runAnalysisLoop();
     },
 
-    simulateFastTrackMatch() {
+    simulateProfileMatch(slotNumber) {
+        const profile = FaceRegistryManager.getProfileBySlot(slotNumber);
+        if (!profile) return;
+
         if (this.animFrameId) cancelAnimationFrame(this.animFrameId);
         this.isRejected = false;
         const rejectOverlay = document.getElementById('faceAuthRejectOverlay');
         if (rejectOverlay) rejectOverlay.classList.add('hidden');
 
-        let progress = this.confidence;
+        this.candidate = {
+            name: profile.name,
+            roll: profile.roll,
+            slot: this.chosenSlot || CONFIG.slots[0]
+        };
+        this.matchedProfile = profile;
+
+        if (DOM.faceAuthCandidateName) DOM.faceAuthCandidateName.textContent = profile.name;
+        if (DOM.faceAuthCandidateRoll) DOM.faceAuthCandidateRoll.textContent = profile.roll;
+
+        let progress = 20;
         const interval = setInterval(() => {
-            progress += 15;
+            progress += 18;
             if (progress >= 100) {
                 progress = 100;
                 clearInterval(interval);
-                this.updateUI(100, true, false, `Authorized Face: ${this.candidate.name} (Match: 96%)`, 'Authorized Match', '96%');
+                this.updateUI(100, true, false, `Identified: ${profile.name} (Match: 97%)`, 'Authorized Match', '97%');
                 this.completeVerification();
             } else {
-                this.updateUI(progress, true, false, `Matching ${this.candidate.name}...`, 'Live Person', `${Math.min(96, 60 + progress / 3)}%`);
+                this.updateUI(progress, true, false, `Recognizing ${profile.name}...`, 'Live Person', `${Math.min(97, 65 + progress / 3)}%`);
             }
         }, 100);
     },
 
+    simulateFastTrackMatch() {
+        this.simulateProfileMatch(1);
+    },
+
     simulateRejection() {
-        this.triggerRejection('Simulation: Unauthorized / foreign face presented. Strict 3-person filter blocked access.');
+        this.triggerRejection('Simulation: Unauthorized / foreign face detected. Access rejected.');
     },
 
     completeVerification() {
@@ -1237,16 +1418,11 @@ const FaceAuthEngine = {
     }
 };
 
-function openFaceAuthModal(candidate, profile) {
-    if (DOM.faceAuthCandidateName) DOM.faceAuthCandidateName.textContent = candidate.name;
-    if (DOM.faceAuthCandidateRoll) DOM.faceAuthCandidateRoll.textContent = candidate.roll;
-    if (DOM.faceAuthSlotBadge) {
-        DOM.faceAuthSlotBadge.textContent = profile ? `Profile Slot #${profile.slot}` : 'Profile #1';
-    }
+function openFaceAuthModal(candidate, profile, mode = 'AUTO') {
     if (DOM.faceAuthModal) DOM.faceAuthModal.classList.remove('hidden');
 
     FaceAuthEngine.init(DOM.faceAuthVideo, DOM.faceAuthCanvas);
-    FaceAuthEngine.start(candidate, profile);
+    FaceAuthEngine.start(candidate, profile, mode);
 }
 
 function closeFaceAuthModal() {
