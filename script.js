@@ -1,12 +1,12 @@
 // =============================================================================
 // LOCATION-AWARE ATTENDANCE SYSTEM WITH FACULTY QR & SLOTS A-D
 // Technology: Vanilla JS, Leaflet.js, OpenStreetMap, QRCode.js, Html5Qrcode
-// College: Saveetha Engineering College - CSE Department
+// College: Saveetha School of Engineering - CSE Department
 // =============================================================================
 
 // Configuration Fallback
 const CONFIG = (typeof COLLEGE_CONFIG !== 'undefined') ? COLLEGE_CONFIG : {
-    collegeName: "Saveetha Engineering College",
+    collegeName: "Saveetha School of Engineering",
     campusDepartment: "Department of Computer Science & Engineering",
     collegeLat: 13.02650,
     collegeLng: 80.01702,
@@ -403,7 +403,7 @@ function handleStudentFloorChange(reset = true) {
     if (!DOM.studentCurrentFloorSelect) return;
     const floor = parseInt(DOM.studentCurrentFloorSelect.value, 10);
     const altitude = (20.0 + (floor * 3.5)).toFixed(1);
-    const apName = `SEC-T16-AP-F${floor < 10 ? '0' + floor : floor}`;
+    const apName = `SSE-T16-AP-F${floor < 10 ? '0' + floor : floor}`;
 
     if (DOM.currentFloorBadge) DOM.currentFloorBadge.textContent = `${floor}th Floor`;
     if (DOM.floorAltTag) DOM.floorAltTag.textContent = `Elevation: ${altitude}m`;
@@ -725,11 +725,11 @@ function selectFacultySlot(slot) {
 
 /**
  * Builds the dynamic QR payload string:
- * Format: SEC|YYYY-MM-DD|SLOT-ID|CLASSROOM|SECRET_TOKEN
+ * Format: SSE|YYYY-MM-DD|SLOT-ID|CLASSROOM|SECRET_TOKEN
  */
 function getSlotQrPayload(slot) {
     const todayKey = getFormattedDateKey(new Date());
-    return `SEC|${todayKey}|${slot.slotId}|${slot.classroomId}|${slot.qrSecretToken}`;
+    return `SSE|${todayKey}|${slot.slotId}|${slot.classroomId}|${slot.qrSecretToken}`;
 }
 
 function renderFacultyQrCode() {
@@ -1473,7 +1473,7 @@ function initLeafletMap() {
     towerMarker.bindPopup(`
         <div style="font-size: 13px; text-align: center;">
             <strong style="color: #b91c1c;">${CONFIG.towerName}</strong><br>
-            <span>Saveetha Engineering College</span><br>
+            <span>${CONFIG.collegeName}</span><br>
             <span>Classroom: <strong>${activeSlot.classroomId}</strong></span>
         </div>
     `).openPopup();

@@ -1,11 +1,11 @@
 // =============================================================================
 // COLLEGE, FACULTY & CLASSROOM SLOTS CONFIGURATION
-// Saveetha Engineering College - Department of Computer Science & Engineering
+// Saveetha School of Engineering - Department of Computer Science & Engineering
 // =============================================================================
 
 const COLLEGE_CONFIG = {
     // Institution Details
-    collegeName: "Saveetha Engineering College",
+    collegeName: "Saveetha School of Engineering",
     campusDepartment: "Department of Computer Science & Engineering",
 
     // Tower 16 (Academic & Tech Block) GPS Coordinates
@@ -37,7 +37,7 @@ const COLLEGE_CONFIG = {
             floor: "10th Floor",
             floorNumber: 10,
             expectedAltitude: 55.0,
-            wifiBssid: "SEC-T16-AP-F10",
+            wifiBssid: "SSE-T16-AP-F10",
             roomNumber: "Room 08",
             allowedRadiusMeters: 45,
             qrSecretToken: "SLOTA-MC-1008"
@@ -52,7 +52,7 @@ const COLLEGE_CONFIG = {
             floor: "10th Floor",
             floorNumber: 10,
             expectedAltitude: 55.0,
-            wifiBssid: "SEC-T16-AP-F10",
+            wifiBssid: "SSE-T16-AP-F10",
             roomNumber: "Room 12",
             allowedRadiusMeters: 45,
             qrSecretToken: "SLOTB-CC-1012"
@@ -67,7 +67,7 @@ const COLLEGE_CONFIG = {
             floor: "9th Floor",
             floorNumber: 9,
             expectedAltitude: 51.5,
-            wifiBssid: "SEC-T16-AP-F09",
+            wifiBssid: "SSE-T16-AP-F09",
             roomNumber: "Room 04",
             allowedRadiusMeters: 45,
             qrSecretToken: "SLOTC-AI-0904"
@@ -82,7 +82,7 @@ const COLLEGE_CONFIG = {
             floor: "8th Floor",
             floorNumber: 8,
             expectedAltitude: 48.0,
-            wifiBssid: "SEC-T16-AP-F08",
+            wifiBssid: "SSE-T16-AP-F08",
             roomNumber: "Room 02",
             allowedRadiusMeters: 45,
             qrSecretToken: "SLOTD-IOT-0802"
@@ -97,7 +97,7 @@ const COLLEGE_CONFIG = {
             floor: "7th Floor",
             floorNumber: 7,
             expectedAltitude: 44.5,
-            wifiBssid: "SEC-T16-AP-F07",
+            wifiBssid: "SSE-T16-AP-F07",
             roomNumber: "Room 06",
             allowedRadiusMeters: 45,
             qrSecretToken: "SLOTE-CS-0706"
@@ -112,7 +112,7 @@ const COLLEGE_CONFIG = {
             floor: "6th Floor",
             floorNumber: 6,
             expectedAltitude: 41.0,
-            wifiBssid: "SEC-T16-AP-F06",
+            wifiBssid: "SSE-T16-AP-F06",
             roomNumber: "Room 15",
             allowedRadiusMeters: 45,
             qrSecretToken: "SLOTF-WT-0615"
@@ -127,7 +127,7 @@ const COLLEGE_CONFIG = {
             floor: "11th Floor",
             floorNumber: 11,
             expectedAltitude: 58.5,
-            wifiBssid: "SEC-T16-AP-F11",
+            wifiBssid: "SSE-T16-AP-F11",
             roomNumber: "Advanced Computing Lab 01",
             allowedRadiusMeters: 45,
             qrSecretToken: "SLOTG-ML-1101"
@@ -142,7 +142,7 @@ const COLLEGE_CONFIG = {
             floor: "5th Floor",
             floorNumber: 5,
             expectedAltitude: 37.5,
-            wifiBssid: "SEC-T16-AP-F05",
+            wifiBssid: "SSE-T16-AP-F05",
             roomNumber: "Smart Seminar Hall 01",
             allowedRadiusMeters: 45,
             qrSecretToken: "SLOTH-BC-0501"

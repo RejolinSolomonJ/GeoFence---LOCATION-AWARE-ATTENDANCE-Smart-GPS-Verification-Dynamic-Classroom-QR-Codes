@@ -1,6 +1,6 @@
 # LOCATION-AWARE STUDENT ATTENDANCE SYSTEM
 ### Smart GPS Verification + Faculty Dynamic Classroom QR Station (Slots A–D)
-**College:** Saveetha Engineering College  
+**College:** Saveetha School of Engineering  
 **Department:** Department of Computer Science & Engineering  
 **Campus Location:** Tower 16 (T16) - 10th Floor Room 08 (`T16-F10-R08`)  
 **Technology Stack:** HTML5, CSS3, Vanilla JavaScript, Leaflet.js, OpenStreetMap, QRCode.js, Html5Qrcode, W3C Geolocation API, LocalStorage  
@@ -22,7 +22,7 @@ This project implements a complete **Two-Tier Hybrid Geofenced Attendance System
 - **Faculty Admin Portal**: Login with Faculty ID (`FACULTY01`) and Password (`admin`).
 
 ### 2. Multi-Slot Lecture & Classroom Scheduling (Slots A – H)
-Configured in `config.js` for Saveetha Engineering College:
+Configured in `config.js` for Saveetha School of Engineering:
 * **Slot A (08:30 AM – 09:30 AM):** Mobile Computing (`CS8601`) &bull; Classroom: **`T16-F10-R08`** (10th Floor, Room 08)
 * **Slot B (09:30 AM – 10:30 AM):** Cloud Computing & DevOps (`CS8602`) &bull; Classroom: **`T16-F10-R12`** (10th Floor, Room 12)
 * **Slot C (11:00 AM – 12:00 PM):** Artificial Intelligence & Data Science (`CS8603`) &bull; Classroom: **`T16-F09-R04`** (9th Floor, Room 04)
