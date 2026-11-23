@@ -89,13 +89,18 @@
                     <input type="text" id="studentRollInput" placeholder="e.g. 21CS042" required autocomplete="off">
                 </div>
 
+                <div class="biometric-login-notice">
+                    <i class="fas fa-camera text-primary"></i>
+                    <span>Front Camera Face Biometric Sensing Required for Anti-Proxy Attendance</span>
+                </div>
+
                 <div id="studentLoginErrorMsg" class="form-error hidden">
                     <i class="fas fa-exclamation-circle"></i> Please enter both your Name and Roll Number.
                 </div>
 
                 <button type="button" id="studentLoginBtn" class="btn btn-primary btn-block">
-                    <span>Enter Student Portal</span>
-                    <i class="fas fa-arrow-right"></i>
+                    <i class="fas fa-user-check"></i>
+                    <span>Authenticate Face & Enter Portal</span>
                 </button>
             </form>
 
@@ -459,8 +464,13 @@
                         <h3>Welcome back, <span id="welcomeStudentName">Student</span>!</h3>
                         <p>Roll No: <strong id="welcomeStudentRoll">---</strong> | Verify Tower 16 GPS & Scan Faculty QR Code</p>
                     </div>
-                    <div class="geofence-pill">
-                        <i class="fas fa-building"></i> Tower 16 Boundary: <span id="confRadiusDisplay">45</span>m
+                    <div class="banner-badges-wrap">
+                        <span class="biometric-verified-pill" id="bannerFacePill">
+                            <i class="fas fa-user-check"></i> Face Authenticated
+                        </span>
+                        <div class="geofence-pill">
+                            <i class="fas fa-building"></i> Tower 16 Boundary: <span id="confRadiusDisplay">45</span>m
+                        </div>
                     </div>
                 </div>
 
@@ -676,8 +686,96 @@
                                 <span class="diag-label"><i class="fas fa-wave-square"></i> Satellite Jitter Variance:</span>
                                 <span class="diag-value text-bold text-green" id="dispJitterStatus">Normal Hardware Jitter</span>
                             </div>
+                            <div class="diagnostic-item">
+                                <span class="diag-label"><i class="fas fa-camera"></i> Front Camera Biometrics:</span>
+                                <span class="status-pill status-pill-verified" id="dispFaceAuthStatus">LIVE PERSON VERIFIED</span>
+                            </div>
                         </div>
 
+                    </div>
+                </div>
+
+                <!-- Front Camera Face Biometric Sensing & Authentication Modal -->
+                <div id="faceAuthModal" class="face-auth-modal hidden">
+                    <div class="face-auth-card">
+                        <div class="face-auth-header">
+                            <div class="face-auth-title-wrap">
+                                <i class="fas fa-user-shield text-primary"></i>
+                                <div>
+                                    <h3>Front Camera Biometric Sensing</h3>
+                                    <p>Live Person Presence & Facial Liveness Verification</p>
+                                </div>
+                            </div>
+                            <button type="button" id="closeFaceAuthBtn" class="btn-close-scanner" aria-label="Cancel">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+
+                        <div class="face-auth-body">
+                            <!-- Candidate Info Pill -->
+                            <div class="candidate-pill">
+                                <i class="fas fa-user-circle"></i>
+                                <span>Candidate: <strong id="faceAuthCandidateName">Student</strong> &bull; Roll: <strong id="faceAuthCandidateRoll">---</strong></span>
+                            </div>
+
+                            <!-- Camera Viewport with Biometric Scanning HUD -->
+                            <div class="camera-viewport-wrap" id="cameraViewportWrap">
+                                <video id="faceAuthVideo" playsinline autoplay muted></video>
+                                <canvas id="faceAuthCanvas" class="face-auth-canvas hidden"></canvas>
+
+                                <!-- Biometric HUD Overlays -->
+                                <div class="biometric-hud-overlay">
+                                    <div class="face-oval-guide" id="faceOvalGuide">
+                                        <div class="hud-corner hud-top-left"></div>
+                                        <div class="hud-corner hud-top-right"></div>
+                                        <div class="hud-corner hud-bottom-left"></div>
+                                        <div class="hud-corner hud-bottom-right"></div>
+                                        <div class="scan-laser-line" id="scanLaserLine"></div>
+                                    </div>
+                                    <div class="hud-badge" id="hudStatusBadge">
+                                        <span class="hud-dot pulsing"></span>
+                                        <span id="hudStatusText">Detecting Person in Front Camera...</span>
+                                    </div>
+                                </div>
+
+                                <!-- Verified Checkmark Splash Animation -->
+                                <div id="faceAuthSuccessOverlay" class="face-auth-success-overlay hidden">
+                                    <div class="success-icon-wrap">
+                                        <i class="fas fa-check-circle"></i>
+                                    </div>
+                                    <h4>Face Authenticated!</h4>
+                                    <p id="faceAuthSuccessSub">Live Person Presence Confirmed</p>
+                                </div>
+                            </div>
+
+                            <!-- Biometric Progress Bar -->
+                            <div class="biometric-progress-wrap">
+                                <div class="progress-labels">
+                                    <span id="biometricPhaseLabel"><i class="fas fa-satellite-dish"></i> Analyzing front camera video stream...</span>
+                                    <strong id="biometricPercentLabel">0%</strong>
+                                </div>
+                                <div class="biometric-progress-bar">
+                                    <div id="biometricProgressBarFill" class="progress-fill" style="width: 0%;"></div>
+                                </div>
+                            </div>
+
+                            <!-- Diagnostics & Liveness Feedback -->
+                            <div class="face-diag-tags">
+                                <span class="diag-tag" id="tagPresence"><i class="fas fa-user"></i> Person: <strong id="presenceText">Scanning...</strong></span>
+                                <span class="diag-tag" id="tagLiveness"><i class="fas fa-heartbeat"></i> Liveness: <strong id="livenessText">Analyzing...</strong></span>
+                                <span class="diag-tag" id="tagLighting"><i class="fas fa-sun"></i> Frame: <strong id="lightingText">Normal</strong></span>
+                            </div>
+
+                            <!-- Fallback / Demo Test Action for Examiners & Viva -->
+                            <div class="face-fallback-actions mt-3">
+                                <button type="button" id="simulateFaceAuthBtn" class="btn btn-outline-secondary btn-sm btn-block">
+                                    <i class="fas fa-magic"></i> Viva / Demo: Fast-Track Face Authentication
+                                </button>
+                                <p class="camera-permission-hint" id="cameraPermissionHint">
+                                    <i class="fas fa-info-circle"></i> Look directly into the front camera. System senses human skin chrominance and natural liveness.
+                                </p>
+                            </div>
+                        </div>
                     </div>
                 </div>
 

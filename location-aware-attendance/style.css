@@ -2436,3 +2436,402 @@ button:active, .btn:active, .slot-btn:active, .role-tab:active, .bottom-nav-item
         padding: 3px 6px;
     }
 }
+
+/* ==========================================================================
+   FRONT CAMERA FACE BIOMETRIC SENSING & AUTHENTICATION
+   ========================================================================== */
+.biometric-login-notice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background-color: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: var(--radius-sm);
+    padding: 9px 12px;
+    font-size: 0.8rem;
+    color: #1e40af;
+    margin-bottom: 14px;
+    font-weight: 500;
+}
+
+.biometric-verified-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background-color: #dcfce7;
+    color: #15803d;
+    border: 1px solid #bbf7d0;
+    padding: 6px 12px;
+    border-radius: var(--radius-full);
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.banner-badges-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+/* Face Auth Modal Backdrop */
+.face-auth-modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(15, 23, 42, 0.88);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.face-auth-card {
+    background-color: #ffffff;
+    border-radius: var(--radius-lg);
+    width: 100%;
+    max-width: 480px;
+    overflow: hidden;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+    animation: fadeInModal 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.face-auth-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background-color: #f8fafc;
+}
+
+.face-auth-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.face-auth-title-wrap i {
+    font-size: 1.4rem;
+}
+
+.face-auth-title-wrap h3 {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--text-main);
+    margin-bottom: 2px;
+}
+
+.face-auth-title-wrap p {
+    font-size: 0.76rem;
+    color: var(--text-muted);
+}
+
+.face-auth-body {
+    padding: 18px 20px;
+}
+
+.candidate-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background-color: #f1f5f9;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 8px 12px;
+    font-size: 0.84rem;
+    color: var(--text-main);
+    margin-bottom: 14px;
+}
+
+/* Camera Viewport & Video Stream */
+.camera-viewport-wrap {
+    position: relative;
+    width: 100%;
+    height: 290px;
+    background-color: #0b1120;
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #334155;
+}
+
+.camera-viewport-wrap video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1); /* Mirror view for front camera */
+}
+
+/* Biometric HUD Overlays */
+.biometric-hud-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.face-oval-guide {
+    position: relative;
+    width: 190px;
+    height: 230px;
+    border: 2px dashed rgba(56, 189, 248, 0.75);
+    border-radius: 50% 50% 45% 45% / 55% 55% 45% 45%;
+    box-shadow: 0 0 20px rgba(56, 189, 248, 0.25), inset 0 0 20px rgba(56, 189, 248, 0.15);
+    transition: all 0.3s ease;
+    overflow: hidden;
+}
+
+.face-oval-guide.detected {
+    border-color: #22c55e;
+    border-style: solid;
+    box-shadow: 0 0 30px rgba(34, 197, 94, 0.45), inset 0 0 25px rgba(34, 197, 94, 0.25);
+}
+
+.hud-corner {
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    border-color: #38bdf8;
+    border-style: solid;
+    border-width: 0;
+    transition: border-color 0.3s ease;
+}
+
+.face-oval-guide.detected .hud-corner {
+    border-color: #22c55e;
+}
+
+.hud-top-left {
+    top: 10px;
+    left: 15px;
+    border-top-width: 3px;
+    border-left-width: 3px;
+}
+
+.hud-top-right {
+    top: 10px;
+    right: 15px;
+    border-top-width: 3px;
+    border-right-width: 3px;
+}
+
+.hud-bottom-left {
+    bottom: 15px;
+    left: 20px;
+    border-bottom-width: 3px;
+    border-left-width: 3px;
+}
+
+.hud-bottom-right {
+    bottom: 15px;
+    right: 20px;
+    border-bottom-width: 3px;
+    border-right-width: 3px;
+}
+
+/* Scanning Laser Line */
+.scan-laser-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, #38bdf8, #ffffff, #38bdf8, transparent);
+    box-shadow: 0 0 12px #38bdf8, 0 0 4px #ffffff;
+    animation: scanLaserMove 2s infinite ease-in-out;
+}
+
+.face-oval-guide.detected .scan-laser-line {
+    background: linear-gradient(90deg, transparent, #22c55e, #ffffff, #22c55e, transparent);
+    box-shadow: 0 0 14px #22c55e, 0 0 4px #ffffff;
+}
+
+@keyframes scanLaserMove {
+    0% {
+        top: 5%;
+        opacity: 0.3;
+    }
+    50% {
+        top: 90%;
+        opacity: 1;
+    }
+    100% {
+        top: 5%;
+        opacity: 0.3;
+    }
+}
+
+.hud-badge {
+    position: absolute;
+    bottom: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(15, 23, 42, 0.85);
+    backdrop-filter: blur(4px);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: #f8fafc;
+    padding: 5px 14px;
+    border-radius: var(--radius-full);
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+
+.hud-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: #38bdf8;
+}
+
+.face-oval-guide.detected + .hud-badge .hud-dot {
+    background-color: #22c55e;
+}
+
+.hud-dot.pulsing {
+    animation: hudDotPulse 1.2s infinite ease-in-out;
+}
+
+@keyframes hudDotPulse {
+    0% { transform: scale(1); opacity: 0.7; }
+    50% { transform: scale(1.4); opacity: 1; }
+    100% { transform: scale(1); opacity: 0.7; }
+}
+
+/* Success Checkmark Splash Overlay */
+.face-auth-success-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(15, 23, 42, 0.92);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+    animation: fadeInModal 0.25s ease;
+}
+
+.success-icon-wrap {
+    font-size: 3.5rem;
+    color: #22c55e;
+    margin-bottom: 12px;
+    animation: successBounce 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.face-auth-success-overlay h4 {
+    font-size: 1.2rem;
+    color: #ffffff;
+    font-weight: 700;
+    margin-bottom: 4px;
+}
+
+.face-auth-success-overlay p {
+    font-size: 0.85rem;
+    color: #94a3b8;
+}
+
+@keyframes successBounce {
+    0% { transform: scale(0.4); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+}
+
+/* Biometric Progress Bar */
+.biometric-progress-wrap {
+    margin-top: 14px;
+}
+
+.progress-labels {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+}
+
+.progress-labels strong {
+    color: var(--primary-blue);
+    font-family: monospace;
+    font-size: 0.9rem;
+}
+
+.biometric-progress-bar {
+    width: 100%;
+    height: 8px;
+    background-color: #e2e8f0;
+    border-radius: var(--radius-full);
+    overflow: hidden;
+}
+
+.biometric-progress-bar .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--primary-blue), #10b981);
+    transition: width 0.2s ease-out;
+}
+
+/* Diagnostics tags */
+.face-diag-tags {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    margin-top: 10px;
+}
+
+.face-diag-tags .diag-tag {
+    flex: 1;
+    background-color: #f8fafc;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 6px 8px;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    text-align: center;
+}
+
+.face-diag-tags .diag-tag strong {
+    color: var(--text-main);
+}
+
+.camera-permission-hint {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-align: center;
+    margin-top: 8px;
+}
+
+/* Mobile modal refinement */
+@media (max-width: 640px) {
+    .face-auth-modal {
+        padding: 0;
+        align-items: flex-end;
+    }
+    .face-auth-card {
+        border-radius: 24px 24px 0 0;
+        max-width: 100%;
+        max-height: 92vh;
+        overflow-y: auto;
+    }
+    .camera-viewport-wrap {
+        height: 250px;
+    }
+    .face-oval-guide {
+        width: 160px;
+        height: 200px;
+    }
+}

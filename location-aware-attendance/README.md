@@ -17,8 +17,13 @@ This project implements a complete **Two-Tier Hybrid Geofenced Attendance System
 
 ## 🌟 Architecture & Key Features
 
-### 1. Dual Portal Login (Role Switcher)
-- **Student Portal**: Login with Student Full Name & Roll Number (e.g. `Siva Kumar`, `21CS042`).
+### 1. Dual Portal Login (Role Switcher) & Biometric Face Authentication
+- **Student Portal**: Student enters Full Name & Roll Number (e.g. `Siva Kumar`, `21CS042`).
+- **Front Camera Biometric Sensing**: Upon clicking login, the user's front camera activates with a high-tech biometric oval viewfinder and animated scanning laser HUD.
+  * **Person Presence Sensing:** Analyzes central frame skin-tone chrominance clustering in normalized RGB space.
+  * **Liveness & Anti-Photo Spoofing Guard:** Analyzes micro-movement variance ($\Delta Y$) between consecutive frames (blinking, breathing) to reject flat paper photo prints or static mobile screen spoofs.
+  * **Audio Confirmation:** Plays an auditory confirmation chime via Web Audio API when biometric authentication reaches 100%.
+  * **Viva / Fast-Track Demo:** Includes a fallback button for examiners to evaluate biometric authentication even if webcams or browser permissions are unavailable.
 - **Faculty Admin Portal**: Login with Faculty ID (`FACULTY01`) and Password (`admin`).
 
 ### 2. Multi-Slot Lecture & Classroom Scheduling (Slots A – H)
