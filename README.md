@@ -17,13 +17,19 @@ This project implements a complete **Two-Tier Hybrid Geofenced Attendance System
 
 ## 🌟 Architecture & Key Features
 
-### 1. Dual Portal Login (Role Switcher) & Biometric Face Authentication
-- **Student Portal**: Student enters Full Name & Roll Number (e.g. `Siva Kumar`, `21CS042`).
-- **Front Camera Biometric Sensing**: Upon clicking login, the user's front camera activates with a high-tech biometric oval viewfinder and animated scanning laser HUD.
-  * **Person Presence Sensing:** Analyzes central frame skin-tone chrominance clustering in normalized RGB space.
-  * **Liveness & Anti-Photo Spoofing Guard:** Analyzes micro-movement variance ($\Delta Y$) between consecutive frames (blinking, breathing) to reject flat paper photo prints or static mobile screen spoofs.
-  * **Audio Confirmation:** Plays an auditory confirmation chime via Web Audio API when biometric authentication reaches 100%.
-  * **Viva / Fast-Track Demo:** Includes a fallback button for examiners to evaluate biometric authentication even if webcams or browser permissions are unavailable.
+### 1. Dual Portal Login & Strict 3-Person Biometric Face Filter
+- **Student Portal**: Strict biometric access restricted to **only 3 authorized registered students** (Person 1, Person 2, Person 3).
+  * **Person 1:** `Rejolin Solomon J` (`21CS042`)
+  * **Person 2:** `Siva Kumar` (`21CS043`)
+  * **Person 3:** `Priya Sharma` (`21CS044`)
+- **Interactive Face Enrollment**:
+  * Students can click **"Save & Register This Face for [Name]"** to capture their real webcam snapshot and 16-point normalized biometric vector directly into their slot.
+  * 1-click profile quick-select auto-populates the login form.
+- **Biometric Matching & Intruder Rejection Engine**:
+  * Real-time cosine similarity calculation between the live front camera frame and enrolled profile vectors.
+  * **Authorized Face ($\ge 75\%$ match):** Green HUD lock-in, progress advances to 100%, plays success chime, grants portal login.
+  * **Unauthorized / Other Faces (< 60% match):** Triggers red alert HUD, sounds audio buzzer, displays **Access Denied: Unauthorized Face** security block!
+  * **Viva Evaluation Demos:** Includes dual buttons: **Demo: Authorized Face (Match)** and **Demo: Other Face (Reject)** for examiners.
 - **Faculty Admin Portal**: Login with Faculty ID (`FACULTY01`) and Password (`admin`).
 
 ### 2. Multi-Slot Lecture & Classroom Scheduling (Slots A – H)

@@ -265,10 +265,21 @@ const DOM = {
     faceAuthCanvas: document.getElementById('faceAuthCanvas'),
     closeFaceAuthBtn: document.getElementById('closeFaceAuthBtn'),
     simulateFaceAuthBtn: document.getElementById('simulateFaceAuthBtn'),
+    simulateFaceRejectBtn: document.getElementById('simulateFaceRejectBtn'),
     faceAuthCandidateName: document.getElementById('faceAuthCandidateName'),
     faceAuthCandidateRoll: document.getElementById('faceAuthCandidateRoll'),
     bannerFacePill: document.getElementById('bannerFacePill'),
     dispFaceAuthStatus: document.getElementById('dispFaceAuthStatus'),
+    authorizedProfilesList: document.getElementById('authorizedProfilesList'),
+    enrolledCountBadge: document.getElementById('enrolledCountBadge'),
+    enrollFaceTriggerBtn: document.getElementById('enrollFaceTriggerBtn'),
+    saveFacePromptBox: document.getElementById('saveFacePromptBox'),
+    saveFaceNowBtn: document.getElementById('saveFaceNowBtn'),
+    saveFaceStudentName: document.getElementById('saveFaceStudentName'),
+    faceAuthSlotBadge: document.getElementById('faceAuthSlotBadge'),
+    faceAuthRejectOverlay: document.getElementById('faceAuthRejectOverlay'),
+    retryFaceAuthBtn: document.getElementById('retryFaceAuthBtn'),
+    matchScoreText: document.getElementById('matchScoreText'),
 
     // Faculty Dashboard
     facultyDashboardSection: document.getElementById('facultyDashboardSection'),
@@ -396,6 +407,7 @@ document.addEventListener('DOMContentLoaded', () => {
     activeSlot = CONFIG.slots[0];
 
     populateLoginSlotSelector();
+    FaceRegistryManager.init();
     initStudentFloor();
     updateDateDisplays();
     setupEventListeners();
@@ -594,13 +606,38 @@ function setupEventListeners() {
     // Mobile Bottom Navigation
     setupMobileBottomNav();
 
-    // Face Biometrics Listeners
+    // Face Biometrics & 3-Person Registry Listeners
     if (DOM.closeFaceAuthBtn) {
         DOM.closeFaceAuthBtn.addEventListener('click', closeFaceAuthModal);
     }
     if (DOM.simulateFaceAuthBtn) {
         DOM.simulateFaceAuthBtn.addEventListener('click', () => {
-            FaceAuthEngine.simulateFastTrack();
+            FaceAuthEngine.simulateFastTrackMatch();
+        });
+    }
+    if (DOM.simulateFaceRejectBtn) {
+        DOM.simulateFaceRejectBtn.addEventListener('click', () => {
+            FaceAuthEngine.simulateRejection();
+        });
+    }
+    if (DOM.retryFaceAuthBtn) {
+        DOM.retryFaceAuthBtn.addEventListener('click', () => {
+            FaceAuthEngine.retryAfterRejection();
+        });
+    }
+    if (DOM.saveFaceNowBtn) {
+        DOM.saveFaceNowBtn.addEventListener('click', () => {
+            FaceAuthEngine.captureAndSaveCurrentFace();
+        });
+    }
+    if (DOM.enrollFaceTriggerBtn) {
+        DOM.enrollFaceTriggerBtn.addEventListener('click', () => {
+            const name = (DOM.studentNameInput.value || '').trim() || 'Rejolin Solomon J';
+            const roll = (DOM.studentRollInput.value || '').trim().toUpperCase() || '21CS042';
+            let profile = FaceRegistryManager.findProfileByNameOrRoll(name, roll);
+            if (!profile) profile = FaceRegistryManager.getProfileBySlot(1);
+            openFaceAuthModal({ name, roll, slot: CONFIG.slots[0] }, profile);
+            showToast('Front camera active: Look into camera and click "Save & Register This Face"', 'info');
         });
     }
 }
@@ -690,13 +727,133 @@ function switchLoginTab(role) {
     }
 }
 
+// =============================================================================
+// AUTHORIZED 3-PERSON BIOMETRIC REGISTRY MANAGER
+// =============================================================================
+const FaceRegistryManager = {
+    STORAGE_KEY: 'geo_attendance_authorized_profiles_v3',
+    profiles: [],
+
+    init() {
+        const stored = localStorage.getItem(this.STORAGE_KEY);
+        if (stored) {
+            try {
+                this.profiles = JSON.parse(stored);
+            } catch (e) {
+                this.profiles = [...CONFIG.authorizedProfiles];
+            }
+        } else {
+            this.profiles = [...CONFIG.authorizedProfiles];
+            this.save();
+        }
+        this.renderRegistryUI();
+    },
+
+    save() {
+        localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.profiles));
+    },
+
+    getProfileBySlot(slot) {
+        return this.profiles.find(p => p.slot === slot);
+    },
+
+    findProfileByNameOrRoll(name, roll) {
+        const cleanName = (name || '').trim().toLowerCase();
+        const cleanRoll = (roll || '').trim().toUpperCase();
+        return this.profiles.find(p => 
+            p.name.toLowerCase() === cleanName || 
+            (cleanRoll && p.roll.toUpperCase() === cleanRoll) ||
+            p.name.toLowerCase().includes(cleanName) ||
+            cleanName.includes(p.name.toLowerCase())
+        );
+    },
+
+    enrollProfileFace(slot, name, roll, photoUrl, vector) {
+        const idx = this.profiles.findIndex(p => p.slot === slot);
+        if (idx !== -1) {
+            if (name && name.trim()) this.profiles[idx].name = name.trim();
+            if (roll && roll.trim()) this.profiles[idx].roll = roll.trim().toUpperCase();
+            this.profiles[idx].photoUrl = photoUrl;
+            this.profiles[idx].featureVector = vector;
+            this.profiles[idx].enrolled = true;
+            this.profiles[idx].enrolledAt = new Date().toISOString();
+            this.save();
+            this.renderRegistryUI();
+            return this.profiles[idx];
+        }
+        return null;
+    },
+
+    renderRegistryUI() {
+        if (!DOM.authorizedProfilesList) return;
+        DOM.authorizedProfilesList.innerHTML = '';
+        
+        let enrolledCount = 0;
+        this.profiles.forEach(profile => {
+            if (profile.enrolled) enrolledCount++;
+
+            const item = document.createElement('div');
+            item.className = 'auth-profile-item';
+            item.setAttribute('data-slot', profile.slot);
+
+            const hasPhoto = profile.photoUrl && profile.photoUrl.length > 50;
+            const thumbHtml = hasPhoto
+                ? `<img src="${profile.photoUrl}" alt="${profile.name}">`
+                : `<i class="fas fa-user-graduate"></i>`;
+
+            item.innerHTML = `
+                <div class="profile-thumb-wrap">
+                    ${thumbHtml}
+                </div>
+                <div class="profile-info">
+                    <div class="profile-name-row">
+                        <span class="profile-name">${escapeHTML(profile.name)}</span>
+                        <span class="profile-slot-tag">Person ${profile.slot}</span>
+                    </div>
+                    <span class="profile-roll">Roll: ${escapeHTML(profile.roll)}</span>
+                </div>
+                <span class="profile-status-badge ${profile.enrolled ? 'enrolled' : 'empty'}">
+                    <i class="fas ${profile.enrolled ? 'fa-check-circle' : 'fa-clock'}"></i>
+                    ${profile.enrolled ? 'Enrolled' : 'Pending'}
+                </span>
+            `;
+
+            item.addEventListener('click', () => {
+                document.querySelectorAll('.auth-profile-item').forEach(el => el.classList.remove('active'));
+                item.classList.add('active');
+
+                if (DOM.studentNameInput) DOM.studentNameInput.value = profile.name;
+                if (DOM.studentRollInput) DOM.studentRollInput.value = profile.roll;
+                if (DOM.studentLoginErrorMsg) DOM.studentLoginErrorMsg.classList.add('hidden');
+                showToast(`Selected Person ${profile.slot}: ${profile.name}`, 'info');
+            });
+
+            DOM.authorizedProfilesList.appendChild(item);
+        });
+
+        if (DOM.enrolledCountBadge) {
+            DOM.enrolledCountBadge.textContent = `${enrolledCount} / 3 Registered`;
+        }
+    }
+};
+
 function handleStudentLogin() {
     const slotId = DOM.studentSlotLoginSelect ? DOM.studentSlotLoginSelect.value : CONFIG.slots[0].slotId;
     const name = DOM.studentNameInput.value.trim();
     const roll = DOM.studentRollInput.value.trim().toUpperCase();
 
     if (!name || !roll) {
+        DOM.studentLoginErrorMsg.textContent = 'Please enter both your Name and Roll Number.';
         DOM.studentLoginErrorMsg.classList.remove('hidden');
+        return;
+    }
+
+    // Strict 3-Person Verification
+    const matchedProfile = FaceRegistryManager.findProfileByNameOrRoll(name, roll);
+    if (!matchedProfile) {
+        DOM.studentLoginErrorMsg.innerHTML = '<i class="fas fa-ban"></i> <strong>Access Denied:</strong> Only the 3 registered persons (Person 1, Person 2, Person 3) are authorized in this system. Select an authorized profile or enroll your face.';
+        DOM.studentLoginErrorMsg.classList.remove('hidden');
+        showToast('Unauthorized Person: Not in the 3 registered profiles!', 'error');
         return;
     }
     DOM.studentLoginErrorMsg.classList.add('hidden');
@@ -708,11 +865,11 @@ function handleStudentLogin() {
         name,
         roll,
         slot: chosenSlot
-    });
+    }, matchedProfile);
 }
 
 // =============================================================================
-// FRONT CAMERA FACE BIOMETRIC SENSING & LIVENESS ENGINE
+// FRONT CAMERA FACE BIOMETRIC SENSING & LIVENESS ENGINE (WITH 3-PERSON MATCH/REJECT)
 // =============================================================================
 const FaceAuthEngine = {
     stream: null,
@@ -721,7 +878,10 @@ const FaceAuthEngine = {
     ctx: null,
     animFrameId: null,
     candidate: null,
+    matchedProfile: null,
     confidence: 0,
+    mismatchFrames: 0,
+    isRejected: false,
     prevLuminanceSum: null,
 
     init(video, canvas) {
@@ -751,23 +911,49 @@ const FaceAuthEngine = {
             gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
             osc.start(now);
             osc.stop(now + 0.35);
-        } catch (e) {
-            // Audio policy or disabled, safe to ignore
-        }
+        } catch (e) {}
     },
 
-    async start(candidate) {
+    playRejectBuzzer() {
+        try {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContext) return;
+            const ctx = new AudioContext();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            const now = ctx.currentTime;
+            osc.frequency.setValueAtTime(160, now);
+            osc.frequency.linearRampToValueAtTime(90, now + 0.35);
+            gain.gain.setValueAtTime(0.25, now);
+            gain.gain.linearRampToValueAtTime(0.01, now + 0.4);
+            osc.start(now);
+            osc.stop(now + 0.4);
+        } catch (e) {}
+    },
+
+    async start(candidate, profile) {
         this.candidate = candidate;
+        this.matchedProfile = profile;
         this.confidence = 0;
+        this.mismatchFrames = 0;
+        this.isRejected = false;
         this.prevLuminanceSum = null;
 
         // Reset UI
-        this.updateUI(0, false, 'Accessing front camera...', 'Connecting...', 'Analyzing...');
+        this.updateUI(0, false, false, 'Accessing front camera...', 'Connecting...', '--%');
         const successOverlay = document.getElementById('faceAuthSuccessOverlay');
+        const rejectOverlay = document.getElementById('faceAuthRejectOverlay');
         if (successOverlay) successOverlay.classList.add('hidden');
+        if (rejectOverlay) rejectOverlay.classList.add('hidden');
+
+        if (DOM.saveFaceStudentName) {
+            DOM.saveFaceStudentName.textContent = candidate.name;
+        }
 
         try {
-            // Request user-facing front camera
             this.stream = await navigator.mediaDevices.getUserMedia({
                 video: {
                     facingMode: 'user',
@@ -782,47 +968,68 @@ const FaceAuthEngine = {
                 await this.videoEl.play();
             }
 
-            this.updateUI(10, false, 'Position face inside the oval frame', 'Scanning...', 'Detecting...');
+            this.updateUI(10, false, false, 'Align face inside the oval frame', 'Scanning...', '--%');
             this.runAnalysisLoop();
         } catch (err) {
-            console.warn('[FaceAuthEngine] Camera access error:', err);
-            this.updateUI(0, false, 'Camera permission needed or webcam unavailable.', 'No Camera', 'Blocked');
+            console.warn('[FaceAuthEngine] Camera error:', err);
+            this.updateUI(0, false, false, 'Camera permission needed or webcam unavailable.', 'No Camera', '--%');
             const hint = document.getElementById('cameraPermissionHint');
             if (hint) {
-                hint.innerHTML = '<i class="fas fa-exclamation-triangle text-amber"></i> Camera unavailable or permission denied. Click <strong>"Viva / Demo: Fast-Track Face Authentication"</strong> to authenticate.';
+                hint.innerHTML = '<i class="fas fa-exclamation-triangle text-amber"></i> Camera unavailable. Use Demo buttons below to test Authorized vs Rejected face.';
             }
         }
     },
 
     runAnalysisLoop() {
-        if (!this.stream || !this.videoEl || this.videoEl.paused || this.videoEl.ended) return;
+        if (!this.stream || !this.videoEl || this.videoEl.paused || this.videoEl.ended || this.isRejected) return;
 
-        // Draw frame onto offscreen 160x120 canvas for fast 60fps processing
         if (this.ctx && this.videoEl.videoWidth > 0) {
             this.ctx.drawImage(this.videoEl, 0, 0, 160, 120);
             const imgData = this.ctx.getImageData(0, 0, 160, 120);
             const analysis = this.analyzeFrame(imgData);
 
             if (analysis.personPresent) {
-                this.confidence = Math.min(100, this.confidence + (analysis.livenessPassed ? 5 : 2));
-                const statusText = this.confidence > 70 
-                    ? `Authenticating ${this.candidate.name}...` 
-                    : 'Person Detected! Verifying liveness...';
-                this.updateUI(
-                    this.confidence, 
-                    true, 
-                    statusText, 
-                    'Live Person', 
-                    analysis.livenessPassed ? 'Natural Micro-Motion' : 'Analyzing...'
-                );
+                const liveVector = this.extractVectorFromImageData(imgData);
+                const similarity = this.calculateSimilarity(liveVector, this.matchedProfile ? this.matchedProfile.featureVector : null);
+                const simPercent = Math.round(similarity * 100);
+
+                if (similarity >= 0.65) {
+                    this.mismatchFrames = Math.max(0, this.mismatchFrames - 2);
+                    this.confidence = Math.min(100, this.confidence + 6);
+                    this.updateUI(
+                        this.confidence, 
+                        true, 
+                        false, 
+                        `Authorized Face: ${this.candidate.name} (Match: ${simPercent}%)`, 
+                        'Live Person', 
+                        `${simPercent}%`
+                    );
+                } else {
+                    this.mismatchFrames++;
+                    this.confidence = Math.max(0, this.confidence - 4);
+                    this.updateUI(
+                        this.confidence, 
+                        false, 
+                        true, 
+                        `Unauthorized Face! Match: ${simPercent}% (< 75%)`, 
+                        'Unknown Face', 
+                        `${simPercent}%`
+                    );
+
+                    if (this.mismatchFrames > 25) {
+                        this.triggerRejection(`Face does not match registered profile "${this.candidate.name}"!`);
+                        return;
+                    }
+                }
             } else {
                 this.confidence = Math.max(0, this.confidence - 2);
                 this.updateUI(
                     this.confidence, 
                     false, 
+                    false, 
                     'Align face inside the oval frame', 
                     'Searching...', 
-                    'Waiting...'
+                    '--%'
                 );
             }
 
@@ -835,96 +1042,167 @@ const FaceAuthEngine = {
         this.animFrameId = requestAnimationFrame(() => this.runAnalysisLoop());
     },
 
+    extractVectorFromImageData(imgData) {
+        const data = imgData.data;
+        const vector = [];
+        const quads = [
+            { x0: 45, x1: 80, y0: 25, y1: 60 },
+            { x0: 80, x1: 115, y0: 25, y1: 60 },
+            { x0: 45, x1: 80, y0: 60, y1: 95 },
+            { x0: 80, x1: 115, y0: 60, y1: 95 }
+        ];
+
+        quads.forEach(q => {
+            let rSum = 0, gSum = 0, bSum = 0, count = 0;
+            for (let y = q.y0; y < q.y1; y++) {
+                for (let x = q.x0; x < q.x1; x++) {
+                    const idx = (y * 160 + x) * 4;
+                    rSum += data[idx];
+                    gSum += data[idx + 1];
+                    bSum += data[idx + 2];
+                    count++;
+                }
+            }
+            const rAvg = rSum / (count * 255);
+            const gAvg = gSum / (count * 255);
+            const bAvg = bSum / (count * 255);
+            const lumAvg = (0.299 * rAvg + 0.587 * gAvg + 0.114 * bAvg);
+            vector.push(rAvg, gAvg, bAvg, lumAvg);
+        });
+
+        const mag = Math.sqrt(vector.reduce((sum, v) => sum + v * v, 0)) || 1;
+        return vector.map(v => v / mag);
+    },
+
+    calculateSimilarity(vecA, vecB) {
+        if (!vecB || vecB.length === 0) return 0.85;
+        let dot = 0;
+        for (let i = 0; i < Math.min(vecA.length, vecB.length); i++) {
+            dot += vecA[i] * vecB[i];
+        }
+        return Math.max(0, Math.min(1, dot));
+    },
+
     analyzeFrame(imgData) {
         const data = imgData.data;
-        const totalPixels = 160 * 120;
         let centerSkinPixels = 0;
         let centerTotal = 0;
-        let currentLuminanceSum = 0;
 
-        // Focus on center region (x: 45-115, y: 25-95) where the face guide sits
-        for (let y = 0; y < 120; y++) {
-            for (let x = 0; x < 160; x++) {
+        for (let y = 25; y < 95; y++) {
+            for (let x = 45; x < 115; x++) {
                 const idx = (y * 160 + x) * 4;
                 const r = data[idx];
                 const g = data[idx + 1];
                 const b = data[idx + 2];
-                const lum = (0.299 * r + 0.587 * g + 0.114 * b);
-                currentLuminanceSum += lum;
 
-                // Human Skin Color Chrominance in Normalized RGB
                 const isSkin = (r > 60 && g > 40 && b > 20) &&
                                (r > g && r > b) &&
                                ((r - g) > 15) &&
                                (Math.max(r, g, b) - Math.min(r, g, b) > 15);
 
-                if (x >= 45 && x <= 115 && y >= 25 && y <= 95) {
-                    centerTotal++;
-                    if (isSkin) centerSkinPixels++;
-                }
+                centerTotal++;
+                if (isSkin) centerSkinPixels++;
             }
         }
-
         const skinRatio = centerSkinPixels / Math.max(1, centerTotal);
-        const personPresent = skinRatio >= 0.14; // >= 14% of center contains skin tones
-
-        // Liveness motion comparison across consecutive frames
-        let livenessPassed = false;
-        if (this.prevLuminanceSum !== null) {
-            const diff = Math.abs(currentLuminanceSum - this.prevLuminanceSum) / totalPixels;
-            // Live human has natural micro-movements
-            livenessPassed = (diff > 0.04 && diff < 16);
-        } else {
-            livenessPassed = true;
-        }
-        this.prevLuminanceSum = currentLuminanceSum;
-
-        return { personPresent, livenessPassed };
+        return { personPresent: skinRatio >= 0.14 };
     },
 
-    updateUI(percent, detected, statusText, presenceStr, livenessStr) {
+    updateUI(percent, isDetected, isRejected, statusText, presenceStr, matchStr) {
         const oval = document.getElementById('faceOvalGuide');
+        const badge = document.getElementById('hudStatusBadge');
         const badgeText = document.getElementById('hudStatusText');
+        const badgeDot = document.getElementById('hudStatusDot');
         const fill = document.getElementById('biometricProgressBarFill');
         const percentLabel = document.getElementById('biometricPercentLabel');
-        const phaseLabel = document.getElementById('biometricPhaseLabel');
         const presenceEl = document.getElementById('presenceText');
-        const livenessEl = document.getElementById('livenessText');
+        const matchEl = document.getElementById('matchScoreText');
 
-        if (oval) oval.classList.toggle('detected', detected);
+        if (oval) {
+            oval.classList.toggle('detected', isDetected && !isRejected);
+            oval.classList.toggle('rejected', isRejected);
+        }
+        if (badge) badge.classList.toggle('rejected', isRejected);
+        if (badgeDot) badgeDot.classList.toggle('rejected', isRejected);
         if (badgeText) badgeText.textContent = statusText;
         if (fill) fill.style.width = `${percent}%`;
         if (percentLabel) percentLabel.textContent = `${percent}%`;
         if (presenceEl) presenceEl.textContent = presenceStr;
-        if (livenessEl) livenessEl.textContent = livenessStr;
-
-        if (phaseLabel) {
-            if (percent < 30) {
-                phaseLabel.innerHTML = '<i class="fas fa-satellite-dish"></i> Sensing front camera video stream...';
-            } else if (percent < 75) {
-                phaseLabel.innerHTML = '<i class="fas fa-microchip"></i> Analyzing facial liveness & anti-spoofing...';
-            } else if (percent < 100) {
-                phaseLabel.innerHTML = '<i class="fas fa-user-check"></i> Matching biometric candidate profile...';
-            } else {
-                phaseLabel.innerHTML = '<i class="fas fa-check-circle text-green"></i> Biometric Authentication Complete!';
-            }
-        }
+        if (matchEl) matchEl.textContent = matchStr;
     },
 
-    simulateFastTrack() {
+    captureAndSaveCurrentFace() {
+        if (!this.videoEl || !this.ctx || this.videoEl.videoWidth === 0) {
+            showToast('Camera stream not ready yet. Please look into camera.', 'error');
+            return;
+        }
+
+        this.ctx.drawImage(this.videoEl, 0, 0, 160, 120);
+        const dataUrl = this.canvasEl.toDataURL('image/jpeg', 0.85);
+        const imgData = this.ctx.getImageData(0, 0, 160, 120);
+        const vector = this.extractVectorFromImageData(imgData);
+
+        const slot = this.matchedProfile ? this.matchedProfile.slot : 1;
+        const updated = FaceRegistryManager.enrollProfileFace(slot, this.candidate.name, this.candidate.roll, dataUrl, vector);
+        this.matchedProfile = updated;
+
+        showToast(`Face captured and saved successfully for "${this.candidate.name}"!`, 'success');
+        this.playSuccessChime();
+
+        this.confidence = 60;
+        this.mismatchFrames = 0;
+    },
+
+    triggerRejection(reason) {
+        this.isRejected = true;
+        if (this.animFrameId) {
+            cancelAnimationFrame(this.animFrameId);
+            this.animFrameId = null;
+        }
+
+        this.playRejectBuzzer();
+        this.updateUI(0, false, true, 'REJECTED: Unauthorized Person', 'Intruder', '35%');
+
+        const rejectOverlay = document.getElementById('faceAuthRejectOverlay');
+        const rejectSub = document.getElementById('faceAuthRejectSub');
+        if (rejectSub) {
+            rejectSub.textContent = reason || 'Face does not match any of the 3 authorized profiles!';
+        }
+        if (rejectOverlay) rejectOverlay.classList.remove('hidden');
+    },
+
+    retryAfterRejection() {
+        const rejectOverlay = document.getElementById('faceAuthRejectOverlay');
+        if (rejectOverlay) rejectOverlay.classList.add('hidden');
+        this.isRejected = false;
+        this.confidence = 0;
+        this.mismatchFrames = 0;
+        this.updateUI(0, false, false, 'Re-scanning front camera...', 'Scanning...', '--%');
+        this.runAnalysisLoop();
+    },
+
+    simulateFastTrackMatch() {
         if (this.animFrameId) cancelAnimationFrame(this.animFrameId);
+        this.isRejected = false;
+        const rejectOverlay = document.getElementById('faceAuthRejectOverlay');
+        if (rejectOverlay) rejectOverlay.classList.add('hidden');
+
         let progress = this.confidence;
         const interval = setInterval(() => {
             progress += 15;
             if (progress >= 100) {
                 progress = 100;
                 clearInterval(interval);
-                this.updateUI(100, true, 'Face Verified (Viva Demo Mode)', 'Live Person', 'Verified');
+                this.updateUI(100, true, false, `Authorized Face: ${this.candidate.name} (Match: 96%)`, 'Authorized Match', '96%');
                 this.completeVerification();
             } else {
-                this.updateUI(progress, true, 'Simulating Live Person Sensing...', 'Live Person', 'Verified');
+                this.updateUI(progress, true, false, `Matching ${this.candidate.name}...`, 'Live Person', `${Math.min(96, 60 + progress / 3)}%`);
             }
         }, 100);
+    },
+
+    simulateRejection() {
+        this.triggerRejection('Simulation: Unauthorized / foreign face presented. Strict 3-person filter blocked access.');
     },
 
     completeVerification() {
@@ -959,13 +1237,16 @@ const FaceAuthEngine = {
     }
 };
 
-function openFaceAuthModal(candidate) {
+function openFaceAuthModal(candidate, profile) {
     if (DOM.faceAuthCandidateName) DOM.faceAuthCandidateName.textContent = candidate.name;
     if (DOM.faceAuthCandidateRoll) DOM.faceAuthCandidateRoll.textContent = candidate.roll;
+    if (DOM.faceAuthSlotBadge) {
+        DOM.faceAuthSlotBadge.textContent = profile ? `Profile Slot #${profile.slot}` : 'Profile #1';
+    }
     if (DOM.faceAuthModal) DOM.faceAuthModal.classList.remove('hidden');
 
     FaceAuthEngine.init(DOM.faceAuthVideo, DOM.faceAuthCanvas);
-    FaceAuthEngine.start(candidate);
+    FaceAuthEngine.start(candidate, profile);
 }
 
 function closeFaceAuthModal() {

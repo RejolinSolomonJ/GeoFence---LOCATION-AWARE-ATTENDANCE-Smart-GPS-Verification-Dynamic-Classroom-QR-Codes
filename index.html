@@ -89,9 +89,34 @@
                     <input type="text" id="studentRollInput" placeholder="e.g. 21CS042" required autocomplete="off">
                 </div>
 
+                <!-- Authorized 3-Person Face Registry Card -->
+                <div class="authorized-faces-card">
+                    <div class="authorized-faces-header">
+                        <div class="header-left">
+                            <i class="fas fa-fingerprint text-primary"></i>
+                            <strong>3 Authorized Registered Faces</strong>
+                        </div>
+                        <span class="badge badge-success" id="enrolledCountBadge">3 / 3 Active</span>
+                    </div>
+                    <p class="authorized-faces-sub">
+                        Strict Filter: Only these 3 registered persons are allowed access. All other faces are rejected.
+                    </p>
+                    
+                    <div class="authorized-profiles-list" id="authorizedProfilesList">
+                        <!-- Populated dynamically with 3 profile cards -->
+                    </div>
+
+                    <div class="enroll-action-bar">
+                        <button type="button" id="enrollFaceTriggerBtn" class="btn btn-outline-primary btn-sm btn-block">
+                            <i class="fas fa-camera"></i>
+                            <span>Capture / Save My Face for Selected Person</span>
+                        </button>
+                    </div>
+                </div>
+
                 <div class="biometric-login-notice">
-                    <i class="fas fa-camera text-primary"></i>
-                    <span>Front Camera Face Biometric Sensing Required for Anti-Proxy Attendance</span>
+                    <i class="fas fa-shield-alt text-primary"></i>
+                    <span>Only the 3 registered persons' faces are granted access. Other faces are blocked.</span>
                 </div>
 
                 <div id="studentLoginErrorMsg" class="form-error hidden">
@@ -702,8 +727,8 @@
                             <div class="face-auth-title-wrap">
                                 <i class="fas fa-user-shield text-primary"></i>
                                 <div>
-                                    <h3>Front Camera Biometric Sensing</h3>
-                                    <p>Live Person Presence & Facial Liveness Verification</p>
+                                    <h3 id="faceAuthModalTitle">3-Person Biometric Recognition</h3>
+                                    <p id="faceAuthModalSub">Sensing Front Camera &bull; Matching 3 Authorized Registered Profiles</p>
                                 </div>
                             </div>
                             <button type="button" id="closeFaceAuthBtn" class="btn-close-scanner" aria-label="Cancel">
@@ -712,10 +737,13 @@
                         </div>
 
                         <div class="face-auth-body">
-                            <!-- Candidate Info Pill -->
+                            <!-- Candidate Info Pill with Biometric Slot -->
                             <div class="candidate-pill">
-                                <i class="fas fa-user-circle"></i>
-                                <span>Candidate: <strong id="faceAuthCandidateName">Student</strong> &bull; Roll: <strong id="faceAuthCandidateRoll">---</strong></span>
+                                <div class="candidate-meta-left">
+                                    <i class="fas fa-user-circle"></i>
+                                    <span>Candidate: <strong id="faceAuthCandidateName">Student</strong> (<span id="faceAuthCandidateRoll">---</span>)</span>
+                                </div>
+                                <span class="badge badge-info" id="faceAuthSlotBadge">Profile #1</span>
                             </div>
 
                             <!-- Camera Viewport with Biometric Scanning HUD -->
@@ -733,8 +761,8 @@
                                         <div class="scan-laser-line" id="scanLaserLine"></div>
                                     </div>
                                     <div class="hud-badge" id="hudStatusBadge">
-                                        <span class="hud-dot pulsing"></span>
-                                        <span id="hudStatusText">Detecting Person in Front Camera...</span>
+                                        <span class="hud-dot pulsing" id="hudStatusDot"></span>
+                                        <span id="hudStatusText">Scanning front camera...</span>
                                     </div>
                                 </div>
 
@@ -744,14 +772,35 @@
                                         <i class="fas fa-check-circle"></i>
                                     </div>
                                     <h4>Face Authenticated!</h4>
-                                    <p id="faceAuthSuccessSub">Live Person Presence Confirmed</p>
+                                    <p id="faceAuthSuccessSub">Authorized Profile Matched &bull; Access Granted</p>
                                 </div>
+
+                                <!-- Unauthorized Face Rejection Overlay -->
+                                <div id="faceAuthRejectOverlay" class="face-auth-reject-overlay hidden">
+                                    <div class="reject-icon-wrap">
+                                        <i class="fas fa-user-slash"></i>
+                                    </div>
+                                    <h4>Access Denied: Unauthorized Face</h4>
+                                    <p id="faceAuthRejectSub">Face does not match any of the 3 authorized profiles!</p>
+                                    <div class="mt-2">
+                                        <button type="button" id="retryFaceAuthBtn" class="btn btn-sm btn-outline-danger">
+                                            <i class="fas fa-redo"></i> Re-Scan Face
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Save / Enroll Face Action in Modal -->
+                            <div class="save-face-prompt-box" id="saveFacePromptBox">
+                                <button type="button" id="saveFaceNowBtn" class="btn btn-success btn-sm btn-block">
+                                    <i class="fas fa-camera"></i> Save & Register This Face for "<span id="saveFaceStudentName">Student</span>"
+                                </button>
                             </div>
 
                             <!-- Biometric Progress Bar -->
                             <div class="biometric-progress-wrap">
                                 <div class="progress-labels">
-                                    <span id="biometricPhaseLabel"><i class="fas fa-satellite-dish"></i> Analyzing front camera video stream...</span>
+                                    <span id="biometricPhaseLabel"><i class="fas fa-fingerprint"></i> Comparing against 3 authorized profiles...</span>
                                     <strong id="biometricPercentLabel">0%</strong>
                                 </div>
                                 <div class="biometric-progress-bar">
@@ -762,17 +811,22 @@
                             <!-- Diagnostics & Liveness Feedback -->
                             <div class="face-diag-tags">
                                 <span class="diag-tag" id="tagPresence"><i class="fas fa-user"></i> Person: <strong id="presenceText">Scanning...</strong></span>
-                                <span class="diag-tag" id="tagLiveness"><i class="fas fa-heartbeat"></i> Liveness: <strong id="livenessText">Analyzing...</strong></span>
-                                <span class="diag-tag" id="tagLighting"><i class="fas fa-sun"></i> Frame: <strong id="lightingText">Normal</strong></span>
+                                <span class="diag-tag" id="tagMatch"><i class="fas fa-dna"></i> Match: <strong id="matchScoreText">--%</strong></span>
+                                <span class="diag-tag" id="tagSecurity"><i class="fas fa-shield-alt"></i> Filter: <strong id="filterStatusText">3 Faces Only</strong></span>
                             </div>
 
                             <!-- Fallback / Demo Test Action for Examiners & Viva -->
                             <div class="face-fallback-actions mt-3">
-                                <button type="button" id="simulateFaceAuthBtn" class="btn btn-outline-secondary btn-sm btn-block">
-                                    <i class="fas fa-magic"></i> Viva / Demo: Fast-Track Face Authentication
-                                </button>
+                                <div class="demo-buttons-row">
+                                    <button type="button" id="simulateFaceAuthBtn" class="btn btn-outline-success btn-sm flex-1" title="Simulate authorized person match">
+                                        <i class="fas fa-check"></i> Demo: Authorized Face (Match)
+                                    </button>
+                                    <button type="button" id="simulateFaceRejectBtn" class="btn btn-outline-danger btn-sm flex-1" title="Simulate unauthorized person rejection">
+                                        <i class="fas fa-ban"></i> Demo: Other Face (Reject)
+                                    </button>
+                                </div>
                                 <p class="camera-permission-hint" id="cameraPermissionHint">
-                                    <i class="fas fa-info-circle"></i> Look directly into the front camera. System senses human skin chrominance and natural liveness.
+                                    <i class="fas fa-lock"></i> Strict 3-Person Face Security: Only the 3 registered persons can log in. Other faces will trigger rejection.
                                 </p>
                             </div>
                         </div>

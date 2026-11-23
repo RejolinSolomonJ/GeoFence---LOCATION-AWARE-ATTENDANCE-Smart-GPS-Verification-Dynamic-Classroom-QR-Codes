@@ -150,5 +150,37 @@ const COLLEGE_CONFIG = {
     ],
 
     // Default Academic Days
-    totalAcademicWorkingDays: 90
+    totalAcademicWorkingDays: 90,
+
+    // 3 Authorized Registered Students for Front Camera Biometric Recognition
+    // Only these 3 persons are granted access; any other face is strictly rejected.
+    authorizedProfiles: [
+        {
+            slot: 1,
+            id: "AUTH-01",
+            name: "Rejolin Solomon J",
+            roll: "21CS042",
+            enrolled: true,
+            photoUrl: "",
+            featureVector: [0.65, 0.42, 0.35, 0.72, 0.63, 0.41, 0.33, 0.70, 0.66, 0.44, 0.36, 0.73, 0.64, 0.40, 0.34, 0.71]
+        },
+        {
+            slot: 2,
+            id: "AUTH-02",
+            name: "Siva Kumar",
+            roll: "21CS043",
+            enrolled: true,
+            photoUrl: "",
+            featureVector: [0.70, 0.48, 0.39, 0.75, 0.68, 0.46, 0.37, 0.73, 0.71, 0.50, 0.41, 0.77, 0.69, 0.47, 0.38, 0.74]
+        },
+        {
+            slot: 3,
+            id: "AUTH-03",
+            name: "Priya Sharma",
+            roll: "21CS044",
+            enrolled: true,
+            photoUrl: "",
+            featureVector: [0.62, 0.39, 0.32, 0.68, 0.60, 0.38, 0.30, 0.66, 0.63, 0.41, 0.34, 0.70, 0.61, 0.37, 0.31, 0.67]
+        }
+    ]
 };
