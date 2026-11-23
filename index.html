@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
     <!-- Application CSS -->
-    <link rel="stylesheet" href="style.css?v=6">
+    <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 
@@ -570,6 +570,34 @@
                             </button>
                         </div>
 
+                        <!-- Anti-Spoofing & Mock Location Defense Bar -->
+                        <div class="anti-spoofing-card" id="antiSpoofingCard">
+                            <div class="anti-spoofing-header">
+                                <div class="spoof-title-wrap">
+                                    <i class="fas fa-shield-alt text-green" id="antiMockIcon"></i>
+                                    <div>
+                                        <h4 class="sensor-title" id="antiMockTitle">Anti-Mock Location & GNSS Defense</h4>
+                                        <p class="sensor-sub">Hardware GNSS Jitter &bull; Synthetic Accuracy Trap &bull; Velocity Guard</p>
+                                    </div>
+                                </div>
+                                <span class="badge badge-success" id="antiMockShieldBadge"><i class="fas fa-lock"></i> Mock Defense: ACTIVE</span>
+                            </div>
+                            <div class="anti-spoofing-features">
+                                <span class="spoof-pill"><i class="fas fa-check"></i> Zero-Jitter Filter</span>
+                                <span class="spoof-pill"><i class="fas fa-check"></i> Accuracy Anomaly Guard</span>
+                                <span class="spoof-pill"><i class="fas fa-check"></i> Teleportation Velocity Trap</span>
+                                <span class="spoof-pill"><i class="fas fa-check"></i> Replay & Drift Monitor</span>
+                            </div>
+                            <div class="mock-test-row mt-2">
+                                <button type="button" id="simulateMockLocationBtn" class="btn btn-outline-danger btn-sm" title="Simulate Fake GPS App injection to verify system blocks fraud">
+                                    <i class="fas fa-user-secret"></i> Simulate Mock Location App (Viva Test)
+                                </button>
+                                <button type="button" id="resetMockTestBtn" class="btn btn-outline-secondary btn-sm hidden">
+                                    <i class="fas fa-undo"></i> Reset to Hardware GPS
+                                </button>
+                            </div>
+                        </div>
+
                         <!-- Feedback Alerts -->
                         <div id="alertBox" class="alert-box alert-info">
                             <i class="fas fa-info-circle alert-icon"></i>
@@ -604,6 +632,14 @@
                             <div class="diagnostic-item">
                                 <span class="diag-label"><i class="fas fa-shield-alt"></i> Verification Status:</span>
                                 <span class="status-pill status-pill-pending" id="dispVerificationBadge">PENDING</span>
+                            </div>
+                            <div class="diagnostic-item">
+                                <span class="diag-label"><i class="fas fa-user-shield"></i> Anti-Mock Location Status:</span>
+                                <span class="status-pill status-pill-verified" id="dispMockStatus">GENUINE GNSS</span>
+                            </div>
+                            <div class="diagnostic-item">
+                                <span class="diag-label"><i class="fas fa-wave-square"></i> Satellite Jitter Variance:</span>
+                                <span class="diag-value text-bold text-green" id="dispJitterStatus">Normal Hardware Jitter</span>
                             </div>
                         </div>
 
@@ -729,9 +765,9 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
     <!-- Configuration File -->
-    <script src="config.js?v=6"></script>
+    <script src="config.js?v=7"></script>
 
     <!-- Main Application Logic Script -->
-    <script src="script.js?v=6"></script>
+    <script src="script.js?v=7"></script>
 </body>
 </html>

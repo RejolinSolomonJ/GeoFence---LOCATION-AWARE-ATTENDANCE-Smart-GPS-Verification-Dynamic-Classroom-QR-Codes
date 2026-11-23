@@ -1446,6 +1446,67 @@ input, select {
     color: #991b1b !important;
 }
 
+/* Anti-Spoofing & Mock Location Card */
+.anti-spoofing-card {
+    background-color: #f0fdf4;
+    border: 1.5px solid #bbf7d0;
+    border-radius: var(--radius-sm);
+    padding: 14px 16px;
+    margin-bottom: 20px;
+    transition: all var(--transition-fast);
+}
+
+.anti-spoofing-card.mock-alert {
+    background-color: #fef2f2 !important;
+    border-color: #fca5a5 !important;
+}
+
+.anti-spoofing-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.spoof-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.spoof-title-wrap i {
+    font-size: 1.35rem;
+}
+
+.anti-spoofing-features {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.spoof-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background-color: #ffffff;
+    border: 1px solid #dcfce7;
+    border-radius: var(--radius-full);
+    padding: 3px 10px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: #15803d;
+}
+
+.mock-test-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
 /* ==========================================================================
    RESPONSIVE DESIGN (TABLET & MOBILE OPTIMIZED)
    ========================================================================== */

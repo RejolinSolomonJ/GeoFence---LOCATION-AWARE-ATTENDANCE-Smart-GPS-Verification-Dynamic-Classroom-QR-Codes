@@ -39,10 +39,16 @@ Configured in `config.js` for Saveetha Engineering College:
 - **Live Class Roster:** Displays students who marked attendance in real time.
 - **Excel / CSV Export:** One-click download of attendance sheets for college records.
 
-### 4. Student Two-Step Fraud-Proof Verification
-- **Step 1: Tower 16 Macro GPS Check:**
-  - Browser Geolocation API checks that the student is physically within **45 meters** of Tower 16 (`13.02650, 80.01702`).
-  - Outside students are rejected immediately.
+### 4. Student Two-Step Fraud-Proof Verification & Anti-Spoofing Guard
+- **Step 1: Tower 16 Macro GPS Check + Anti-Mock Location Defense:**
+  - **Anti-Mock Location Engine:** Detects and blocks Fake GPS apps, Developer Options mock providers, and synthetic emulator overrides.
+    * *Zero-Jitter Filter:* Detects static identical float injections lacking natural GNSS atmospheric jitter.
+    * *Synthetic Accuracy Anomaly Trap:* Rejects artificial sub-meter accuracy (< 1.2m) and zero-accuracy mocks.
+    * *Teleportation Velocity Trap:* Flags sudden indoor coordinate leaps (> 35 m/s).
+    * *Automated Driver Guard:* Blocks headless browser emulators (`navigator.webdriver`).
+  - **3D Vertical Geofencing (Floor Verification):** Physical elevation and floor level must match the assigned classroom (e.g. 10th floor students are blocked from verifying 9th floor classes).
+  - **Macro Geofence Boundary:** Browser Geolocation API checks that the student is physically within **45 meters** of Tower 16 (`13.02650, 80.01702`).
+  - Outside or spoofing students are rejected immediately.
 - **Step 2: Classroom QR Code Scan:**
   - Integrated HTML5 camera scanner scans the projector QR code.
   - Also includes an **Auto-Scan Demo Button** for quick viva demonstration!

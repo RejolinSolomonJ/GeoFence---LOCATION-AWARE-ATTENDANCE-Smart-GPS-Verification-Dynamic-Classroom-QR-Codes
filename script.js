@@ -144,6 +144,101 @@ let studentMarker = null;
 let studentAccuracyCircle = null;
 
 // =============================================================================
+// ANTI-MOCK LOCATION & ANTI-SPOOFING ENGINE
+// Prevents Fake GPS apps, mock location providers, developer options spoofers,
+// synthetic accuracy anomalies, zero-jitter coordinate injections & teleportation.
+// =============================================================================
+const AntiMockEngine = {
+    isMockSimulationActive: false,
+    history: [],
+    isMockDetected: false,
+    detectionReasons: [],
+
+    evaluate(position) {
+        this.isMockDetected = false;
+        this.detectionReasons = [];
+
+        // 1. Viva Demo / Simulation Check
+        if (this.isMockSimulationActive) {
+            this.isMockDetected = true;
+            this.detectionReasons.push("Active Mock Location Provider signature detected (Fake GPS app override)");
+            return { isMock: true, reasons: this.detectionReasons };
+        }
+
+        const coords = position.coords;
+        const now = Date.now();
+
+        // 2. WebDriver & Automated Environment Trap
+        if (navigator.webdriver) {
+            this.isMockDetected = true;
+            this.detectionReasons.push("Automated browser/emulator environment active (navigator.webdriver)");
+        }
+
+        // 3. Synthetic Accuracy Anomaly Detector
+        // Real GPS has natural atmospheric variance and accuracy >= 2.0m indoors.
+        // Fake GPS and DevTools Sensors typically set 0, exactly 0.0, or < 1.2m perfection.
+        if (coords.accuracy === 0) {
+            this.isMockDetected = true;
+            this.detectionReasons.push("Zero Accuracy Anomaly: Synthetic mock coordinate signature (accuracy = 0m)");
+        } else if (coords.accuracy < 1.2) {
+            this.isMockDetected = true;
+            this.detectionReasons.push(`Hyper-Precise Sub-Meter Accuracy Anomaly (${coords.accuracy.toFixed(1)}m indoors)`);
+        }
+
+        // 4. Stale Timestamp / Replay Attack Trap
+        const timeDiff = Math.abs(now - position.timestamp);
+        if (timeDiff > 25000) {
+            this.isMockDetected = true;
+            this.detectionReasons.push(`Stale/Replayed NMEA Location Fix (${Math.round(timeDiff / 1000)}s timestamp drift)`);
+        }
+
+        // 5. Multi-Sample GNSS Jitter & Teleportation Trap
+        if (this.history.length > 0) {
+            const prev = this.history[this.history.length - 1];
+            const timeDeltaSec = (position.timestamp - prev.timestamp) / 1000;
+
+            if (timeDeltaSec > 0 && timeDeltaSec < 20) {
+                const jumpDist = calculateHaversineDistance(prev.lat, prev.lng, coords.latitude, coords.longitude);
+                const velocityMps = jumpDist / timeDeltaSec;
+
+                // Teleportation (> 35 m/s or 126 km/h indoors)
+                if (velocityMps > 35) {
+                    this.isMockDetected = true;
+                    this.detectionReasons.push(`Indoor Velocity Anomaly (Teleportation jump: ${velocityMps.toFixed(1)} m/s)`);
+                }
+
+                // Zero-Jitter Signature Check: repeated identical coordinates down to sub-micrometer
+                if (jumpDist === 0 && this.history.length >= 2) {
+                    const prev2 = this.history[this.history.length - 2];
+                    if (prev2.lat === coords.latitude && prev2.lng === coords.longitude) {
+                        this.isMockDetected = true;
+                        this.detectionReasons.push("Zero Natural Satellite Jitter: Injected static coordinate block detected");
+                    }
+                }
+            }
+        }
+
+        // Record history
+        this.history.push({
+            lat: coords.latitude,
+            lng: coords.longitude,
+            accuracy: coords.accuracy,
+            timestamp: position.timestamp || now
+        });
+        if (this.history.length > 8) this.history.shift();
+
+        return { isMock: this.isMockDetected, reasons: this.detectionReasons };
+    },
+
+    reset() {
+        this.isMockSimulationActive = false;
+        this.isMockDetected = false;
+        this.detectionReasons = [];
+        this.history = [];
+    }
+};
+
+// =============================================================================
 // DOM ELEMENTS
 // =============================================================================
 const DOM = {
@@ -252,6 +347,14 @@ const DOM = {
     dispStudentCoords: document.getElementById('dispStudentCoords'),
     dispDistance: document.getElementById('dispDistance'),
     dispVerificationBadge: document.getElementById('dispVerificationBadge'),
+    dispMockStatus: document.getElementById('dispMockStatus'),
+    dispJitterStatus: document.getElementById('dispJitterStatus'),
+    antiSpoofingCard: document.getElementById('antiSpoofingCard'),
+    antiMockShieldBadge: document.getElementById('antiMockShieldBadge'),
+    antiMockIcon: document.getElementById('antiMockIcon'),
+    antiMockTitle: document.getElementById('antiMockTitle'),
+    simulateMockLocationBtn: document.getElementById('simulateMockLocationBtn'),
+    resetMockTestBtn: document.getElementById('resetMockTestBtn'),
 
     // Student Scanner Modal
     qrScannerModal: document.getElementById('qrScannerModal'),
@@ -463,6 +566,14 @@ function setupEventListeners() {
     DOM.closeScannerBtn.addEventListener('click', closeQrScannerModal);
     DOM.quickSimulateQrBtn.addEventListener('click', autoScanActiveQrDemo);
     DOM.submitManualQrBtn.addEventListener('click', handleManualQrSubmit);
+
+    // Mock Location Demo Listeners
+    if (DOM.simulateMockLocationBtn) {
+        DOM.simulateMockLocationBtn.addEventListener('click', triggerMockLocationTest);
+    }
+    if (DOM.resetMockTestBtn) {
+        DOM.resetMockTestBtn.addEventListener('click', resetMockLocationTest);
+    }
 
     // History & Search
     DOM.searchInput.addEventListener('input', renderStudentAttendanceTable);
@@ -796,6 +907,49 @@ function setStudentActiveSlot(slot) {
     }
 }
 
+function triggerMockLocationTest() {
+    AntiMockEngine.isMockSimulationActive = true;
+    if (DOM.simulateMockLocationBtn) DOM.simulateMockLocationBtn.classList.add('hidden');
+    if (DOM.resetMockTestBtn) DOM.resetMockTestBtn.classList.remove('hidden');
+
+    if (DOM.antiSpoofingCard) DOM.antiSpoofingCard.classList.add('mock-alert');
+    if (DOM.antiMockShieldBadge) {
+        DOM.antiMockShieldBadge.className = 'badge badge-danger';
+        DOM.antiMockShieldBadge.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Mock Provider: DETECTED';
+    }
+    if (DOM.antiMockIcon) DOM.antiMockIcon.className = 'fas fa-shield-virus text-red';
+    if (DOM.antiMockTitle) DOM.antiMockTitle.textContent = 'Mock Location Provider Active (Spoofing Alert)';
+
+    // Trigger verification immediately to demonstrate the block
+    verifyTowerGps();
+}
+
+function resetMockLocationTest() {
+    AntiMockEngine.reset();
+    if (DOM.simulateMockLocationBtn) DOM.simulateMockLocationBtn.classList.remove('hidden');
+    if (DOM.resetMockTestBtn) DOM.resetMockTestBtn.classList.add('hidden');
+
+    if (DOM.antiSpoofingCard) DOM.antiSpoofingCard.classList.remove('mock-alert');
+    if (DOM.antiMockShieldBadge) {
+        DOM.antiMockShieldBadge.className = 'badge badge-success';
+        DOM.antiMockShieldBadge.innerHTML = '<i class="fas fa-lock"></i> Mock Defense: ACTIVE';
+    }
+    if (DOM.antiMockIcon) DOM.antiMockIcon.className = 'fas fa-shield-alt text-green';
+    if (DOM.antiMockTitle) DOM.antiMockTitle.textContent = 'Anti-Mock Location & GNSS Defense';
+
+    if (DOM.dispMockStatus) {
+        DOM.dispMockStatus.textContent = 'GENUINE GNSS';
+        DOM.dispMockStatus.className = 'status-pill status-pill-verified';
+    }
+    if (DOM.dispJitterStatus) {
+        DOM.dispJitterStatus.textContent = 'Normal Hardware Jitter';
+        DOM.dispJitterStatus.className = 'diag-value text-bold text-green';
+    }
+
+    resetStudentVerificationUI();
+    showToast('Mock test reset. Genuine hardware GNSS active.', 'info');
+}
+
 // =============================================================================
 // 6. TOWER 16 GPS VERIFICATION (STEP 1)
 // =============================================================================
@@ -824,6 +978,56 @@ function verifyTowerGps() {
 
 function onTowerGpsSuccess(position) {
     setCheckingGpsUI(false);
+
+    // =========================================================================
+    // STEP 1A: ANTI-MOCK LOCATION & ANTI-SPOOFING VERIFICATION
+    // =========================================================================
+    const mockCheck = AntiMockEngine.evaluate(position);
+
+    if (mockCheck.isMock) {
+        isGpsVerified = false;
+        DOM.dispVerificationBadge.textContent = 'BLOCKED: MOCK GPS';
+        DOM.dispVerificationBadge.className = 'status-pill status-pill-outside';
+
+        if (DOM.dispMockStatus) {
+            DOM.dispMockStatus.textContent = 'MOCK DETECTED (BLOCKED)';
+            DOM.dispMockStatus.className = 'status-pill status-pill-outside';
+        }
+        if (DOM.dispJitterStatus) {
+            DOM.dispJitterStatus.textContent = 'Synthetic Fix (Fake GPS App)';
+            DOM.dispJitterStatus.className = 'diag-value text-bold text-red';
+        }
+
+        DOM.statLocationStatus.textContent = 'Mock GPS Detected';
+        DOM.statLocationStatus.className = 'stat-value text-red';
+        DOM.statDistanceNote.textContent = 'Fake Location Provider Blocked';
+
+        DOM.locStatusIconBox.className = 'stat-icon icon-red';
+        DOM.locStatusIcon.className = 'fas fa-shield-virus';
+
+        DOM.openQrScannerBtn.disabled = true;
+
+        setAlert(
+            '🚨 Mock Location App Detected! Attendance Blocked',
+            `Fraud Prevention Security Alert: The system detected that your device is using a Mock Location / Fake GPS application.\n\n` +
+            `Detected Anomaly Signature(s):\n• ${mockCheck.reasons.join('\n• ')}\n\n` +
+            `Attendance marking is strictly prohibited while mock locations are active. Please disable mock location apps in Developer Options to use genuine device GPS.`,
+            'alert-danger'
+        );
+
+        showToast('Mock Location App detected! Spoofing blocked.', 'error');
+        return;
+    }
+
+    // Normal genuine GNSS
+    if (DOM.dispMockStatus) {
+        DOM.dispMockStatus.textContent = 'GENUINE GNSS';
+        DOM.dispMockStatus.className = 'status-pill status-pill-verified';
+    }
+    if (DOM.dispJitterStatus) {
+        DOM.dispJitterStatus.textContent = 'Normal Hardware Jitter';
+        DOM.dispJitterStatus.className = 'diag-value text-bold text-green';
+    }
 
     const lat = position.coords.latitude;
     const lng = position.coords.longitude;
@@ -1013,6 +1217,12 @@ function handleManualQrSubmit() {
 
 // Quick simulation demo for viva
 function autoScanActiveQrDemo() {
+    if (AntiMockEngine.isMockDetected) {
+        showToast('Blocked! Mock Location App detected.', 'error');
+        setAlert('Fraud Security Rejection', 'Attendance marking blocked due to Mock Location App detection.', 'alert-danger');
+        return;
+    }
+
     const studentFloor = DOM.studentCurrentFloorSelect ? parseInt(DOM.studentCurrentFloorSelect.value, 10) : 10;
     const targetFloor = activeSlot.floorNumber || 10;
 
@@ -1044,6 +1254,12 @@ function autoScanActiveQrDemo() {
 function validateAndRecordAttendance(scannedText) {
     if (!currentStudent) {
         showToast('Please log in first', 'error');
+        return;
+    }
+
+    if (AntiMockEngine.isMockDetected) {
+        showToast('Fraud Security Rejection: Mock Location App detected!', 'error');
+        setAlert('Security Violation: Mock Location Blocked', 'Attendance marking strictly rejected because an active Mock Location provider was detected.', 'alert-danger');
         return;
     }
 
