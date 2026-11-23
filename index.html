@@ -754,6 +754,27 @@
                                 <video id="faceAuthVideo" playsinline autoplay muted></video>
                                 <canvas id="faceAuthCanvas" class="face-auth-canvas hidden"></canvas>
 
+                                <!-- Camera Loading Indicator -->
+                                <div id="cameraLoadingIndicator" class="camera-loading-indicator">
+                                    <div class="camera-spinner"><i class="fas fa-circle-notch fa-spin"></i></div>
+                                    <span id="cameraLoadingText">Opening front camera...</span>
+                                </div>
+
+                                <!-- Camera Error / Permission Fallback Overlay -->
+                                <div id="cameraErrorOverlay" class="camera-error-overlay hidden">
+                                    <div class="cam-error-icon"><i class="fas fa-video-slash"></i></div>
+                                    <h4 id="cameraErrorTitle">Camera Not Opening</h4>
+                                    <p id="cameraErrorMsg">Camera access is blocked or device is not detected. Please grant browser camera permissions or launch Live Virtual Camera.</p>
+                                    <div class="cam-error-btns">
+                                        <button type="button" id="retryCameraBtn" class="btn btn-sm btn-primary">
+                                            <i class="fas fa-redo"></i> Allow / Retry Camera
+                                        </button>
+                                        <button type="button" id="useVirtualCameraBtn" class="btn btn-sm btn-outline-info">
+                                            <i class="fas fa-video"></i> Live Virtual Camera (Viva/Demo)
+                                        </button>
+                                    </div>
+                                </div>
+
                                 <!-- Biometric HUD Overlays -->
                                 <div class="biometric-hud-overlay">
                                     <div class="face-oval-guide" id="faceOvalGuide">
@@ -839,6 +860,9 @@
                                 </div>
                                 <p class="camera-permission-hint" id="cameraPermissionHint">
                                     <i class="fas fa-lock"></i> Strict 3-Person Face Security: Senses front camera automatically. Only Rejolin Solomon, Renjith, and Sivasankar are admitted. All other faces are rejected.
+                                    <span class="cam-toggle-link-wrap d-block mt-1">
+                                        <a href="#" id="linkUseVirtualCam" class="link-virtual-cam"><i class="fas fa-magic"></i> Camera not showing? Switch to Live Virtual Camera</a>
+                                    </span>
                                 </p>
                             </div>
                         </div>

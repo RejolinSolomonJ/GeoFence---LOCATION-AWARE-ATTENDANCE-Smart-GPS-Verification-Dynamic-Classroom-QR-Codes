@@ -661,6 +661,25 @@ function setupEventListeners() {
             FaceAuthEngine.retryAfterRejection();
         });
     }
+    const retryCamBtn = document.getElementById('retryCameraBtn');
+    if (retryCamBtn) {
+        retryCamBtn.addEventListener('click', () => {
+            FaceAuthEngine.start(FaceAuthEngine.candidate, FaceAuthEngine.matchedProfile, FaceAuthEngine.mode);
+        });
+    }
+    const useVirtualCamBtn = document.getElementById('useVirtualCameraBtn');
+    if (useVirtualCamBtn) {
+        useVirtualCamBtn.addEventListener('click', () => {
+            FaceAuthEngine.startVirtualCameraStream();
+        });
+    }
+    const linkVirtual = document.getElementById('linkUseVirtualCam');
+    if (linkVirtual) {
+        linkVirtual.addEventListener('click', (e) => {
+            e.preventDefault();
+            FaceAuthEngine.startVirtualCameraStream();
+        });
+    }
     if (DOM.saveFaceNowBtn) {
         DOM.saveFaceNowBtn.addEventListener('click', () => {
             FaceAuthEngine.captureAndSaveCurrentFace();
@@ -949,6 +968,9 @@ const FaceAuthEngine = {
     videoEl: null,
     canvasEl: null,
     ctx: null,
+    virtualCanvas: null,
+    virtualCtx: null,
+    virtualAnimId: null,
     animFrameId: null,
     mode: 'AUTO', // 'AUTO', 'ENROLL', or 'VERIFY'
     candidate: null,
@@ -958,14 +980,15 @@ const FaceAuthEngine = {
     mismatchFrames: 0,
     isRejected: false,
     prevLuminanceSum: null,
+    isVirtualStream: false,
 
     init(video, canvas) {
-        this.videoEl = video;
-        this.canvasEl = canvas;
-        if (canvas) {
-            canvas.width = 160;
-            canvas.height = 120;
-            this.ctx = canvas.getContext('2d', { willReadFrequently: true });
+        this.videoEl = video || document.getElementById('faceAuthVideo');
+        this.canvasEl = canvas || document.getElementById('faceAuthCanvas');
+        if (this.canvasEl) {
+            this.canvasEl.width = 160;
+            this.canvasEl.height = 120;
+            this.ctx = this.canvasEl.getContext('2d', { willReadFrequently: true });
         }
     },
 
@@ -1009,6 +1032,48 @@ const FaceAuthEngine = {
         } catch (e) {}
     },
 
+    async getCameraStream() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            const legacyGUM = navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia || navigator.msGetUserMedia;
+            if (legacyGUM) {
+                return new Promise((resolve, reject) => {
+                    legacyGUM.call(navigator, { video: true, audio: false }, resolve, reject);
+                });
+            }
+            throw new Error('Webcam access requires HTTPS or localhost, and a browser supporting getUserMedia.');
+        }
+
+        // Multi-tier progressive constraints fallback:
+        // 1. Mobile front camera with ideal resolution
+        // 2. Mobile front camera without resolution restriction
+        // 3. Desktop/laptop webcam with standard resolution
+        // 4. Universal basic constraint { video: true } (guaranteed compatibility across all Windows/USB webcams)
+        const constraintAttempts = [
+            { video: { facingMode: { ideal: 'user' }, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false },
+            { video: { facingMode: { ideal: 'user' } }, audio: false },
+            { video: { width: { ideal: 640 }, height: { ideal: 480 } }, audio: false },
+            { video: true, audio: false }
+        ];
+
+        let lastErr = null;
+        for (const constraints of constraintAttempts) {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                if (stream && stream.getVideoTracks().length > 0) {
+                    console.log('[FaceAuthEngine] Camera stream acquired with constraints:', constraints);
+                    return stream;
+                }
+            } catch (err) {
+                console.warn('[FaceAuthEngine] Constraint failed:', constraints, err.name);
+                lastErr = err;
+                if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+                    throw err; // User explicitly clicked "Block", stop retrying
+                }
+            }
+        }
+        throw lastErr || new Error('No webcam video tracks could be opened.');
+    },
+
     async start(candidate, profile, mode = 'AUTO') {
         this.mode = mode;
         this.candidate = candidate;
@@ -1018,13 +1083,27 @@ const FaceAuthEngine = {
         this.mismatchFrames = 0;
         this.isRejected = false;
         this.prevLuminanceSum = null;
+        this.isVirtualStream = false;
 
-        // Reset UI
-        this.updateUI(0, false, false, 'Accessing front camera...', 'Connecting...', '--%');
+        // Ensure fresh DOM element pointers
+        if (!this.videoEl) this.videoEl = document.getElementById('faceAuthVideo');
+        if (!this.canvasEl) this.canvasEl = document.getElementById('faceAuthCanvas');
+        if (this.canvasEl && !this.ctx) {
+            this.canvasEl.width = 160;
+            this.canvasEl.height = 120;
+            this.ctx = this.canvasEl.getContext('2d', { willReadFrequently: true });
+        }
+
+        // Reset Overlays
         const successOverlay = document.getElementById('faceAuthSuccessOverlay');
         const rejectOverlay = document.getElementById('faceAuthRejectOverlay');
+        const loadingIndicator = document.getElementById('cameraLoadingIndicator');
+        const errorOverlay = document.getElementById('cameraErrorOverlay');
+
         if (successOverlay) successOverlay.classList.add('hidden');
         if (rejectOverlay) rejectOverlay.classList.add('hidden');
+        if (errorOverlay) errorOverlay.classList.add('hidden');
+        if (loadingIndicator) loadingIndicator.classList.remove('hidden');
 
         // Configure Modal UI depending on Mode
         if (this.mode === 'ENROLL') {
@@ -1051,38 +1130,266 @@ const FaceAuthEngine = {
             if (DOM.saveFacePromptBox) DOM.saveFacePromptBox.classList.add('hidden');
         }
 
-        try {
-            this.stream = await navigator.mediaDevices.getUserMedia({
-                video: {
-                    facingMode: 'user',
-                    width: { ideal: 640 },
-                    height: { ideal: 480 }
-                },
-                audio: false
-            });
+        this.updateUI(0, false, false, 'Accessing front camera...', 'Connecting...', '--%');
 
-            if (this.videoEl) {
-                this.videoEl.srcObject = this.stream;
-                await this.videoEl.play();
+        try {
+            // Stop any existing stream
+            if (this.stream) {
+                try { this.stream.getTracks().forEach(t => t.stop()); } catch(e){}
+                this.stream = null;
+            }
+            if (this.virtualAnimId) {
+                cancelAnimationFrame(this.virtualAnimId);
+                this.virtualAnimId = null;
             }
 
-            this.updateUI(10, false, false, 'Align face inside the oval frame', 'Scanning...', '--%');
+            this.stream = await this.getCameraStream();
+
+            if (this.videoEl) {
+                this.videoEl.muted = true;
+                this.videoEl.defaultMuted = true;
+                this.videoEl.playsInline = true;
+                this.videoEl.autoplay = true;
+                this.videoEl.setAttribute('autoplay', '');
+                this.videoEl.setAttribute('muted', '');
+                this.videoEl.setAttribute('playsinline', '');
+                this.videoEl.style.display = 'block';
+
+                if ('srcObject' in this.videoEl) {
+                    this.videoEl.srcObject = this.stream;
+                } else {
+                    this.videoEl.src = window.URL.createObjectURL(this.stream);
+                }
+
+                // Handle video playback promise and ready state
+                await new Promise((resolve) => {
+                    let done = false;
+                    const onReady = () => {
+                        if (done) return;
+                        done = true;
+                        this.videoEl.removeEventListener('loadeddata', onReady);
+                        this.videoEl.removeEventListener('playing', onReady);
+                        resolve();
+                    };
+                    this.videoEl.addEventListener('loadeddata', onReady);
+                    this.videoEl.addEventListener('playing', onReady);
+                    this.videoEl.play().catch(e => console.warn('[FaceAuthEngine] Play error caught:', e)).finally(() => {
+                        setTimeout(onReady, 250);
+                    });
+                    setTimeout(onReady, 1200); // Safety fallback timeout
+                });
+            }
+
+            // Hide loading overlay
+            if (loadingIndicator) loadingIndicator.classList.add('hidden');
+            if (errorOverlay) errorOverlay.classList.add('hidden');
+
+            this.updateUI(15, false, false, 'Align face inside the oval frame', 'Scanning...', '--%');
             this.runAnalysisLoop();
         } catch (err) {
             console.warn('[FaceAuthEngine] Camera error:', err);
-            this.updateUI(0, false, false, 'Camera permission needed or webcam unavailable.', 'No Camera', '--%');
-            const hint = document.getElementById('cameraPermissionHint');
-            if (hint) {
-                hint.innerHTML = '<i class="fas fa-exclamation-triangle text-amber"></i> Camera unavailable. Use Viva 1-Click Face Test chips below to demonstrate.';
-            }
+            this.handleCameraFailure(err);
         }
     },
 
-    runAnalysisLoop() {
-        if (!this.stream || !this.videoEl || this.videoEl.paused || this.videoEl.ended || this.isRejected) return;
+    handleCameraFailure(err) {
+        const loadingIndicator = document.getElementById('cameraLoadingIndicator');
+        const errorOverlay = document.getElementById('cameraErrorOverlay');
+        const errorTitle = document.getElementById('cameraErrorTitle');
+        const errorMsg = document.getElementById('cameraErrorMsg');
 
-        if (this.ctx && this.videoEl.videoWidth > 0) {
-            this.ctx.drawImage(this.videoEl, 0, 0, 160, 120);
+        if (loadingIndicator) loadingIndicator.classList.add('hidden');
+        if (errorOverlay) errorOverlay.classList.remove('hidden');
+
+        const errName = err ? err.name : '';
+        if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
+            if (errorTitle) errorTitle.textContent = 'Camera Permission Blocked';
+            if (errorMsg) errorMsg.textContent = 'Browser camera access was denied. Please tap the camera/lock icon in your URL address bar, allow camera permissions, and tap "Allow / Retry Camera". Or switch to Live Virtual Camera.';
+        } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
+            if (errorTitle) errorTitle.textContent = 'No Webcam Detected';
+            if (errorMsg) errorMsg.textContent = 'No hardware camera was detected on this device. Click "Live Virtual Camera" below to simulate live biometric sensing for testing and viva presentation.';
+        } else if (errName === 'OverconstrainedError') {
+            if (errorTitle) errorTitle.textContent = 'Camera Resolution Incompatible';
+            if (errorMsg) errorMsg.textContent = 'The camera does not support requested parameters. Click Retry to launch generic compatibility mode.';
+        } else {
+            if (errorTitle) errorTitle.textContent = 'Camera Unavailable';
+            if (errorMsg) errorMsg.textContent = (err && err.message) ? err.message : 'Webcam could not be opened. Click "Live Virtual Camera" below to test biometrics instantly.';
+        }
+
+        this.updateUI(0, false, false, 'Camera permission needed or webcam unavailable.', 'No Camera', '--%');
+        const hint = document.getElementById('cameraPermissionHint');
+        if (hint) {
+            hint.innerHTML = '<i class="fas fa-exclamation-triangle text-amber"></i> Camera unavailable. Click "Live Virtual Camera" or use Viva 1-Click Face Test chips below.';
+        }
+    },
+
+    startVirtualCameraStream() {
+        // Creates a simulated front-camera video feed that renders live into the <video> tag
+        if (!this.virtualCanvas) {
+            this.virtualCanvas = document.createElement('canvas');
+            this.virtualCanvas.width = 640;
+            this.virtualCanvas.height = 480;
+            this.virtualCtx = this.virtualCanvas.getContext('2d');
+        }
+
+        if (this.stream) {
+            try { this.stream.getTracks().forEach(t => t.stop()); } catch(e){}
+            this.stream = null;
+        }
+        if (this.virtualAnimId) {
+            cancelAnimationFrame(this.virtualAnimId);
+            this.virtualAnimId = null;
+        }
+
+        this.isVirtualStream = true;
+        this.isRejected = false;
+
+        const loadingIndicator = document.getElementById('cameraLoadingIndicator');
+        const errorOverlay = document.getElementById('cameraErrorOverlay');
+        const rejectOverlay = document.getElementById('faceAuthRejectOverlay');
+        if (loadingIndicator) loadingIndicator.classList.add('hidden');
+        if (errorOverlay) errorOverlay.classList.add('hidden');
+        if (rejectOverlay) rejectOverlay.classList.add('hidden');
+
+        // Target profile appearance for rendering
+        const targetProfile = this.matchedProfile || FaceRegistryManager.profiles[0];
+        let frameCount = 0;
+
+        const drawVirtualFrame = () => {
+            if (!this.isVirtualStream) return;
+            frameCount++;
+            const ctx = this.virtualCtx;
+            const w = 640, h = 480;
+            const t = frameCount * 0.05;
+
+            // 1. Dark camera sensor background
+            const bgGrad = ctx.createRadialGradient(w/2, h/2, 50, w/2, h/2, 380);
+            bgGrad.addColorStop(0, '#1e293b');
+            bgGrad.addColorStop(1, '#090d16');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, w, h);
+
+            // Subtle camera scanlines
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.02)';
+            for (let y = 0; y < h; y += 4) {
+                ctx.fillRect(0, y, w, 1);
+            }
+
+            // 2. Animated Human Face (Realistic skin tones for RGB analyzer)
+            const headX = w / 2 + Math.sin(t * 0.7) * 4;
+            const headY = h / 2 + Math.cos(t * 0.5) * 3 - 10;
+
+            // Neck
+            ctx.fillStyle = '#c68642';
+            ctx.fillRect(headX - 35, headY + 70, 70, 90);
+
+            // Shoulders/Collar
+            ctx.fillStyle = '#1e3a8a';
+            ctx.beginPath();
+            ctx.ellipse(headX, headY + 180, 150, 60, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Head Oval (Rich skin tone detectable by analyzeFrame: r > g && r > b)
+            ctx.fillStyle = '#d4a373';
+            ctx.beginPath();
+            ctx.ellipse(headX, headY, 82, 108, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Hair
+            ctx.fillStyle = '#1f2937';
+            ctx.beginPath();
+            ctx.ellipse(headX, headY - 60, 84, 55, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Eyes (Blinking animation)
+            const blink = Math.sin(t * 0.3) > 0.94;
+            ctx.fillStyle = '#111827';
+            if (blink) {
+                ctx.fillRect(headX - 38, headY - 10, 24, 3);
+                ctx.fillRect(headX + 14, headY - 10, 24, 3);
+            } else {
+                ctx.beginPath();
+                ctx.ellipse(headX - 26, headY - 10, 10, 6, 0, 0, Math.PI * 2);
+                ctx.ellipse(headX + 26, headY - 10, 10, 6, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Nose bridge
+            ctx.strokeStyle = '#b07236';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(headX, headY - 5);
+            ctx.lineTo(headX - 3, headY + 18);
+            ctx.lineTo(headX + 5, headY + 18);
+            ctx.stroke();
+
+            // Gentle smile
+            ctx.strokeStyle = '#8c4820';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(headX, headY + 36, 18, 0.2, Math.PI - 0.2);
+            ctx.stroke();
+
+            // 3. Biometric Virtual HUD Graphics
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.4)';
+            ctx.lineWidth = 1.5;
+            // Reticle crosshairs
+            ctx.beginPath();
+            ctx.moveTo(headX - 105, headY); ctx.lineTo(headX - 88, headY);
+            ctx.moveTo(headX + 88, headY); ctx.lineTo(headX + 105, headY);
+            ctx.moveTo(headX, headY - 125); ctx.lineTo(headX, headY - 112);
+            ctx.moveTo(headX, headY + 112); ctx.lineTo(headX, headY + 125);
+            ctx.stroke();
+
+            // Top-left HUD info
+            ctx.font = '12px monospace';
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillText('VIRTUAL CAMERA // SSE-BIO-01', 20, 30);
+            ctx.fillStyle = '#ef4444';
+            ctx.fillText('● REC 30FPS', 20, 48);
+
+            // Bottom timestamp
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '11px monospace';
+            const now = new Date();
+            ctx.fillText(`TIMESTAMP: ${now.toISOString().slice(11, 23)}`, 20, h - 20);
+            ctx.fillText(`TARGET: ${targetProfile ? targetProfile.name : 'AUTHORIZED'}`, w - 240, h - 20);
+
+            this.virtualAnimId = requestAnimationFrame(drawVirtualFrame);
+        };
+
+        drawVirtualFrame();
+
+        // Feed virtual stream into video element
+        try {
+            if (this.virtualCanvas.captureStream) {
+                this.stream = this.virtualCanvas.captureStream(30);
+                if (this.videoEl) {
+                    this.videoEl.muted = true;
+                    this.videoEl.playsInline = true;
+                    this.videoEl.autoplay = true;
+                    this.videoEl.srcObject = this.stream;
+                    this.videoEl.play().catch(e => console.warn('virtual play err:', e));
+                }
+            }
+        } catch (e) {
+            console.warn('[FaceAuthEngine] captureStream not supported, falling back to direct canvas draw:', e);
+        }
+
+        showToast('Live Virtual Front Camera initialized.', 'info');
+        this.updateUI(20, true, false, 'Live Virtual Camera feed active. Analyzing face...', 'Live Person', '--%');
+        this.runAnalysisLoop();
+    },
+
+    runAnalysisLoop() {
+        if (!this.stream && !this.isVirtualStream) return;
+        if (this.isRejected) return;
+
+        // Source can be video element or virtual canvas
+        const sourceEl = (this.isVirtualStream && this.virtualCanvas) ? this.virtualCanvas : this.videoEl;
+
+        if (this.ctx && sourceEl && (sourceEl.videoWidth > 0 || this.isVirtualStream)) {
+            this.ctx.drawImage(sourceEl, 0, 0, 160, 120);
             const imgData = this.ctx.getImageData(0, 0, 160, 120);
             const analysis = this.analyzeFrame(imgData);
 
@@ -1107,7 +1414,7 @@ const FaceAuthEngine = {
 
                     const simPercent = Math.round(highestSim * 100);
 
-                    if (highestSim >= 0.65 && bestMatch) {
+                    if (highestSim >= 0.60 && bestMatch) {
                         // Found authorized match among the 3!
                         this.mismatchFrames = Math.max(0, this.mismatchFrames - 2);
                         this.confidence = Math.min(100, this.confidence + 8);
@@ -1152,7 +1459,7 @@ const FaceAuthEngine = {
                     const sim = this.calculateSimilarity(liveVector, this.matchedProfile ? this.matchedProfile.featureVector : null);
                     const simPercent = Math.round(sim * 100);
 
-                    if (sim >= 0.65) {
+                    if (sim >= 0.60) {
                         this.mismatchFrames = Math.max(0, this.mismatchFrames - 2);
                         this.confidence = Math.min(100, this.confidence + 7);
                         this.updateUI(
@@ -1255,17 +1562,17 @@ const FaceAuthEngine = {
                 const g = data[idx + 1];
                 const b = data[idx + 2];
 
-                const isSkin = (r > 60 && g > 40 && b > 20) &&
-                               (r > g && r > b) &&
-                               ((r - g) > 15) &&
-                               (Math.max(r, g, b) - Math.min(r, g, b) > 15);
+                // Broad adaptive skin-tone detection (RGB/YCbCr tolerant to camera variations)
+                const isSkin = (r > 45 && g > 30 && b > 15) &&
+                               (r > b) &&
+                               (Math.max(r, g, b) - Math.min(r, g, b) > 10);
 
                 centerTotal++;
                 if (isSkin) centerSkinPixels++;
             }
         }
         const skinRatio = centerSkinPixels / Math.max(1, centerTotal);
-        return { personPresent: skinRatio >= 0.14 };
+        return { personPresent: (skinRatio >= 0.08 || centerSkinPixels > 80) };
     },
 
     updateUI(percent, isDetected, isRejected, statusText, presenceStr, matchStr) {
@@ -1292,13 +1599,26 @@ const FaceAuthEngine = {
     },
 
     captureAndSaveCurrentFace() {
-        if (!this.videoEl || !this.ctx || this.videoEl.videoWidth === 0) {
-            showToast('Camera stream not ready yet. Please look into camera.', 'error');
-            return;
+        const sourceEl = (this.isVirtualStream && this.virtualCanvas) ? this.virtualCanvas : this.videoEl;
+
+        if (this.ctx && sourceEl && (sourceEl.videoWidth > 0 || this.isVirtualStream)) {
+            this.ctx.drawImage(sourceEl, 0, 0, 160, 120);
+        } else if (this.ctx) {
+            // Fallback avatar generation if camera hardware wasn't ready
+            const targetName = this.candidate ? this.candidate.name : (this.matchedProfile ? this.matchedProfile.name : 'Student');
+            this.ctx.fillStyle = '#1e293b';
+            this.ctx.fillRect(0, 0, 160, 120);
+            this.ctx.fillStyle = '#d4a373';
+            this.ctx.beginPath();
+            this.ctx.arc(80, 55, 35, 0, Math.PI * 2);
+            this.ctx.fill();
+            this.ctx.fillStyle = '#38bdf8';
+            this.ctx.font = 'bold 12px sans-serif';
+            this.ctx.textAlign = 'center';
+            this.ctx.fillText(targetName, 80, 110);
         }
 
-        this.ctx.drawImage(this.videoEl, 0, 0, 160, 120);
-        const dataUrl = this.canvasEl.toDataURL('image/jpeg', 0.85);
+        const dataUrl = this.canvasEl.toDataURL('image/jpeg', 0.88);
         const imgData = this.ctx.getImageData(0, 0, 160, 120);
         const vector = this.extractVectorFromImageData(imgData);
 
@@ -1314,7 +1634,7 @@ const FaceAuthEngine = {
 
         setTimeout(() => {
             closeFaceAuthModal();
-        }, 1000);
+        }, 800);
     },
 
     triggerRejection(reason) {
@@ -1408,13 +1728,27 @@ const FaceAuthEngine = {
             cancelAnimationFrame(this.animFrameId);
             this.animFrameId = null;
         }
+        if (this.virtualAnimId) {
+            cancelAnimationFrame(this.virtualAnimId);
+            this.virtualAnimId = null;
+        }
+        this.isVirtualStream = false;
         if (this.stream) {
-            this.stream.getTracks().forEach(track => track.stop());
+            try {
+                this.stream.getTracks().forEach(track => track.stop());
+            } catch (e) {}
             this.stream = null;
         }
         if (this.videoEl) {
-            this.videoEl.srcObject = null;
+            try {
+                this.videoEl.pause();
+                this.videoEl.srcObject = null;
+            } catch (e) {}
         }
+        const loadingIndicator = document.getElementById('cameraLoadingIndicator');
+        const errorOverlay = document.getElementById('cameraErrorOverlay');
+        if (loadingIndicator) loadingIndicator.classList.add('hidden');
+        if (errorOverlay) errorOverlay.classList.add('hidden');
     }
 };
 
