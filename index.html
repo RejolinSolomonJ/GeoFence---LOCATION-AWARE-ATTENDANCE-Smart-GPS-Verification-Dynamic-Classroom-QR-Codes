@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Location-Aware Student Attendance System with Faculty QR</title>
     
     <!-- Google Fonts -->
@@ -355,6 +355,22 @@
                 </div>
 
             </div>
+
+            <!-- Faculty Mobile Bottom Navigation Bar (Mobile Touch Bar) -->
+            <nav class="mobile-bottom-nav faculty-bottom-nav" id="facultyBottomNav" aria-label="Faculty Navigation">
+                <a href="#facultySlotButtons" class="bottom-nav-item active" data-target="facultySlotButtons">
+                    <i class="fas fa-calendar-week"></i>
+                    <span>Slots</span>
+                </a>
+                <a href="#facultyQrSection" class="bottom-nav-item" data-target="facultyQrSection">
+                    <i class="fas fa-qrcode"></i>
+                    <span>QR Code</span>
+                </a>
+                <a href="#facultyRosterSection" class="bottom-nav-item" data-target="facultyRosterSection">
+                    <i class="fas fa-users"></i>
+                    <span>Roster</span>
+                </a>
+            </nav>
         </main>
     </div>
 
@@ -771,6 +787,26 @@
                 </footer>
 
             </div>
+
+            <!-- Student Mobile Bottom Navigation Bar (Mobile Touch Bar) -->
+            <nav class="mobile-bottom-nav student-bottom-nav" id="studentBottomNav" aria-label="Student Navigation">
+                <a href="#overview" class="bottom-nav-item active" data-target="overview">
+                    <i class="fas fa-home"></i>
+                    <span>Home</span>
+                </a>
+                <a href="#studentQrCard" class="bottom-nav-item" data-target="studentQrCard">
+                    <i class="fas fa-qrcode"></i>
+                    <span>Scan QR</span>
+                </a>
+                <a href="#mapContainer" class="bottom-nav-item" data-target="mapContainer">
+                    <i class="fas fa-map-marked-alt"></i>
+                    <span>Map</span>
+                </a>
+                <a href="#historyCard" class="bottom-nav-item" data-target="historyCard">
+                    <i class="fas fa-clipboard-list"></i>
+                    <span>History</span>
+                </a>
+            </nav>
         </main>
     </div>
 

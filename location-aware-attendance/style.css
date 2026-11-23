@@ -2191,3 +2191,248 @@ input, select {
     font-family: monospace;
     font-size: 0.95rem;
 }
+
+/* ==========================================================================
+   ADVANCED MOBILE & PWA OPTIMIZATIONS (NATIVE MOBILE TOUCH & BOTTOM NAV)
+   ========================================================================== */
+
+/* Touch Callout & Tap Feedback */
+*, *::before, *::after {
+    -webkit-tap-highlight-color: transparent;
+}
+
+button:active, .btn:active, .slot-btn:active, .role-tab:active, .bottom-nav-item:active {
+    transform: scale(0.97);
+    transition: transform 0.08s ease;
+}
+
+/* Mobile Bottom Navigation Bar */
+.mobile-bottom-nav {
+    display: none;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 64px;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-top: 1px solid rgba(226, 232, 240, 0.95);
+    z-index: 990;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.08);
+    justify-content: space-around;
+    align-items: center;
+}
+
+.bottom-nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    height: 100%;
+    color: #64748b;
+    text-decoration: none;
+    font-size: 0.72rem;
+    font-weight: 600;
+    gap: 3px;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    cursor: pointer;
+}
+
+.bottom-nav-item i {
+    font-size: 1.25rem;
+    transition: transform 0.2s ease, color 0.2s ease;
+}
+
+.bottom-nav-item.active {
+    color: var(--primary-blue);
+}
+
+.bottom-nav-item.active i {
+    transform: translateY(-2px);
+    color: var(--primary-blue);
+}
+
+.bottom-nav-item.active::before {
+    content: '';
+    position: absolute;
+    top: 4px;
+    width: 28px;
+    height: 3px;
+    background: var(--primary-blue);
+    border-radius: 999px;
+}
+
+/* Enhanced Mobile Responsiveness (<= 768px) */
+@media (max-width: 768px) {
+    .mobile-bottom-nav {
+        display: flex;
+    }
+
+    /* Prevent bottom content cutoff by bottom nav bar */
+    .content-body {
+        padding-bottom: calc(85px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+
+    .app-footer {
+        margin-bottom: 24px;
+    }
+
+    /* iOS Safari Auto-Zoom Prevention */
+    input[type="text"],
+    input[type="password"],
+    input[type="email"],
+    input[type="number"],
+    select,
+    textarea {
+        font-size: 16px !important;
+    }
+
+    /* Topbar Safe Area & Compact Height */
+    .topbar {
+        padding-top: env(safe-area-inset-top, 0px);
+        min-height: 56px;
+    }
+
+    /* Native Dynamic Island Pill Toast */
+    .toast {
+        top: calc(12px + env(safe-area-inset-top, 0px)) !important;
+        left: 14px !important;
+        right: 14px !important;
+        width: auto !important;
+        justify-content: center !important;
+        border-radius: 9999px !important;
+        padding: 10px 18px !important;
+        font-size: 0.88rem !important;
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3) !important;
+        text-align: center;
+    }
+
+    /* Native Bottom Sheet for QR Camera Scanner */
+    .qr-scanner-modal {
+        padding: 0 !important;
+        align-items: flex-end !important;
+        background-color: rgba(15, 23, 42, 0.85);
+        backdrop-filter: blur(6px);
+    }
+
+    .qr-scanner-card {
+        border-radius: 24px 24px 0 0 !important;
+        max-width: 100% !important;
+        width: 100% !important;
+        margin: 0 !important;
+        max-height: 90vh !important;
+        overflow-y: auto !important;
+        box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.3) !important;
+        animation: slideUpBottomSheet 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    }
+
+    .qr-scanner-header {
+        padding: 16px 20px 12px 20px !important;
+        position: relative;
+    }
+
+    .qr-scanner-header::before {
+        content: '';
+        position: absolute;
+        top: 8px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 44px;
+        height: 4px;
+        background: #cbd5e1;
+        border-radius: 999px;
+    }
+
+    /* Table Horizontal Swipe Indicator & Smooth Scrolling */
+    .table-responsive {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--border-color);
+    }
+
+    .table-responsive::-webkit-scrollbar {
+        height: 4px;
+    }
+
+    .table-responsive::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 4px;
+    }
+
+    /* Action Buttons in Student Dashboard */
+    .action-buttons-wrapper .btn {
+        min-height: 48px;
+        font-weight: 600;
+        font-size: 0.95rem;
+    }
+
+    /* Anti-Spoofing & Mock Location Card Mobile Layout */
+    .anti-spoofing-card {
+        padding: 14px 12px;
+    }
+
+    .anti-spoofing-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+    }
+
+    .anti-spoofing-features {
+        gap: 6px;
+    }
+
+    .spoof-pill {
+        font-size: 0.72rem;
+        padding: 3px 8px;
+    }
+
+    .mock-test-row {
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .mock-test-row .btn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    /* Leaflet Map Touch Comfort */
+    .interactive-map {
+        height: 240px !important;
+        touch-action: pan-x pan-y;
+    }
+}
+
+@keyframes slideUpBottomSheet {
+    from {
+        transform: translateY(100%);
+    }
+    to {
+        transform: translateY(0);
+    }
+}
+
+/* Compact screens (<= 380px) */
+@media (max-width: 380px) {
+    .bottom-nav-item span {
+        font-size: 0.65rem;
+    }
+
+    .bottom-nav-item i {
+        font-size: 1.15rem;
+    }
+
+    .classroom-meta-pills {
+        gap: 4px;
+    }
+
+    .meta-pill {
+        font-size: 0.7rem;
+        padding: 3px 6px;
+    }
+}

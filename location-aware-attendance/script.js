@@ -579,6 +579,77 @@ function setupEventListeners() {
     DOM.searchInput.addEventListener('input', renderStudentAttendanceTable);
     DOM.filterStatusSelect.addEventListener('change', renderStudentAttendanceTable);
     DOM.clearHistoryBtn.addEventListener('click', clearAllStudentAttendance);
+
+    // Mobile Bottom Navigation
+    setupMobileBottomNav();
+}
+
+function setupMobileBottomNav() {
+    const bottomNavItems = document.querySelectorAll('.mobile-bottom-nav .bottom-nav-item');
+    bottomNavItems.forEach(item => {
+        item.addEventListener('click', (e) => {
+            const targetId = item.getAttribute('data-target');
+            const targetEl = document.getElementById(targetId);
+            if (targetEl) {
+                e.preventDefault();
+                item.parentElement.querySelectorAll('.bottom-nav-item').forEach(el => el.classList.remove('active'));
+                item.classList.add('active');
+
+                const navOffset = 70;
+                const elementPosition = targetEl.getBoundingClientRect().top;
+                const offsetPosition = elementPosition + window.pageYOffset - navOffset;
+                window.scrollTo({
+                    top: Math.max(0, offsetPosition),
+                    behavior: 'smooth'
+                });
+            }
+        });
+    });
+
+    // Update active tab on scroll (Mobile only)
+    window.addEventListener('scroll', () => {
+        if (window.innerWidth > 768) return;
+        const studentActive = DOM.dashboardSection && !DOM.dashboardSection.classList.contains('hidden');
+        const facultyActive = DOM.facultySection && !DOM.facultySection.classList.contains('hidden');
+
+        if (studentActive) {
+            const sections = ['overview', 'studentQrCard', 'mapContainer', 'historyCard'];
+            let current = 'overview';
+            for (const id of sections) {
+                const el = document.getElementById(id);
+                if (el) {
+                    const rect = el.getBoundingClientRect();
+                    if (rect.top <= 200) {
+                        current = id;
+                    }
+                }
+            }
+            const studentNav = document.getElementById('studentBottomNav');
+            if (studentNav) {
+                studentNav.querySelectorAll('.bottom-nav-item').forEach(tab => {
+                    tab.classList.toggle('active', tab.getAttribute('data-target') === current);
+                });
+            }
+        } else if (facultyActive) {
+            const sections = ['facultySlotButtons', 'facultyQrSection', 'facultyRosterSection'];
+            let current = 'facultySlotButtons';
+            for (const id of sections) {
+                const el = document.getElementById(id);
+                if (el) {
+                    const rect = el.getBoundingClientRect();
+                    if (rect.top <= 200) {
+                        current = id;
+                    }
+                }
+            }
+            const facultyNav = document.getElementById('facultyBottomNav');
+            if (facultyNav) {
+                facultyNav.querySelectorAll('.bottom-nav-item').forEach(tab => {
+                    tab.classList.toggle('active', tab.getAttribute('data-target') === current);
+                });
+            }
+        }
+    }, { passive: true });
 }
 
 // =============================================================================
