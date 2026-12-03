@@ -113,6 +113,21 @@ const CONFIG = (typeof COLLEGE_CONFIG !== 'undefined') ? COLLEGE_CONFIG : {
             roomNumber: "Smart Seminar Hall 01",
             allowedRadiusMeters: 45,
             qrSecretToken: "SLOTH-BC-0501"
+        },
+        {
+            slotId: "SLOT-I",
+            slotLabel: "Slot I (04:30 PM - 05:30 PM)",
+            subjectCode: "EC8601",
+            subjectName: "VLSI & Embedded Systems",
+            classroomId: "ECE-F04-R01",
+            building: "ECE Block",
+            floor: "4th Floor",
+            floorNumber: 4,
+            expectedAltitude: 34.0,
+            wifiBssid: "SSE-ECE-AP-F04",
+            roomNumber: "Room 401",
+            allowedRadiusMeters: 45,
+            qrSecretToken: "SLOTI-ECE-0401"
         }
     ],
     totalAcademicWorkingDays: 90
@@ -433,7 +448,9 @@ function handleStudentFloorChange(reset = true) {
     if (!DOM.studentCurrentFloorSelect) return;
     const floor = parseInt(DOM.studentCurrentFloorSelect.value, 10);
     const altitude = (20.0 + (floor * 3.5)).toFixed(1);
-    const apName = `SSE-T16-AP-F${floor < 10 ? '0' + floor : floor}`;
+    const apName = (floor === 4)
+        ? 'SSE-ECE-AP-F04'
+        : `SSE-T16-AP-F${floor < 10 ? '0' + floor : floor}`;
 
     if (DOM.currentFloorBadge) DOM.currentFloorBadge.textContent = `${floor}th Floor`;
     if (DOM.floorAltTag) DOM.floorAltTag.textContent = `Elevation: ${altitude}m`;
@@ -2065,6 +2082,7 @@ function setStudentActiveSlot(slot) {
     DOM.confRadiusDisplay.textContent = slot.allowedRadiusMeters;
     if (DOM.legendRadiusDisplay) DOM.legendRadiusDisplay.textContent = `${slot.allowedRadiusMeters}m Allowed Boundary`;
     if (DOM.dispTargetFloor) DOM.dispTargetFloor.textContent = `${slot.floor} (${slot.expectedAltitude || 55.0}m)`;
+    if (DOM.floorSensorStatusText) DOM.floorSensorStatusText.textContent = `Multi-Story Positioning Active • ${slot.building}`;
 
     checkFloorMatchUI();
 
@@ -2235,7 +2253,7 @@ function onTowerGpsSuccess(position) {
 
             setAlert(
                 'Vertical Geofence Rejection: Floor Mismatch!',
-                `❌ Location Check Rejected: You are currently detected on the ${studentFloorName} (Tower 16), but ${activeSlot.subjectName} (${activeSlot.slotId}) is scheduled on the ${targetFloorName} in classroom ${activeSlot.classroomId}.\n\nTower 16 3D Geofence requires you to be physically on the ${targetFloorName} to scan the classroom QR code and mark attendance. Please proceed to ${targetFloorName}.`,
+                `❌ Location Check Rejected: You are currently detected on the ${studentFloorName}, but ${activeSlot.subjectName} (${activeSlot.slotId}) is scheduled on the ${targetFloorName} (${activeSlot.building}) in classroom ${activeSlot.classroomId}.\n\n3D Geofence requires you to be physically on the ${targetFloorName} to scan the classroom QR code and mark attendance. Please proceed to ${targetFloorName}.`,
                 'alert-danger'
             );
 
@@ -2244,11 +2262,12 @@ function onTowerGpsSuccess(position) {
         }
 
         // Both Horizontal GPS AND Floor level match!
+        const buildingShort = activeSlot.building === 'ECE Block' ? 'ECE Block' : 'T16';
         isGpsVerified = true;
         DOM.dispVerificationBadge.textContent = `GPS & FL ${studentFloor} VERIFIED`;
         DOM.dispVerificationBadge.className = 'status-pill status-pill-verified';
 
-        DOM.statLocationStatus.textContent = `Inside T16 (Floor ${studentFloor})`;
+        DOM.statLocationStatus.textContent = `Inside ${buildingShort} (Floor ${studentFloor})`;
         DOM.statLocationStatus.className = 'stat-value text-green';
         DOM.statDistanceNote.textContent = `${dist.toFixed(1)}m from center • Floor Verified`;
 
@@ -2258,12 +2277,12 @@ function onTowerGpsSuccess(position) {
         DOM.openQrScannerBtn.disabled = false;
 
         setAlert(
-            `Step 1 Passed: Tower 16 & Floor ${studentFloor} Verified!`,
-            `Physical location and elevation confirmed (${dist.toFixed(1)}m away on ${activeSlot.floor}). Now proceed to Step 2: Scan the classroom QR code in ${activeSlot.classroomId}.`,
+            `Step 1 Passed: ${activeSlot.building} & Floor ${studentFloor} Verified!`,
+            `Physical location and elevation confirmed (${dist.toFixed(1)}m away on ${activeSlot.floor}, ${activeSlot.building}). Now proceed to Step 2: Scan the classroom QR code in ${activeSlot.classroomId}.`,
             'alert-success'
         );
 
-        showToast(`Tower 16 GPS & Floor ${studentFloor} Verified!`, 'success');
+        showToast(`${activeSlot.building} GPS & Floor ${studentFloor} Verified!`, 'success');
 
     } else {
         // Outside Tower 16

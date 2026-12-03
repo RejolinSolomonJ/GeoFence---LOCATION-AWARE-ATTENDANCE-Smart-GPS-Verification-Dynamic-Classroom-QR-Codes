@@ -146,6 +146,21 @@ const COLLEGE_CONFIG = {
             roomNumber: "Smart Seminar Hall 01",
             allowedRadiusMeters: 45,
             qrSecretToken: "SLOTH-BC-0501"
+        },
+        {
+            slotId: "SLOT-I",
+            slotLabel: "Slot I (04:30 PM - 05:30 PM)",
+            subjectCode: "EC8601",
+            subjectName: "VLSI & Embedded Systems",
+            classroomId: "ECE-F04-R01",
+            building: "ECE Block",
+            floor: "4th Floor",
+            floorNumber: 4,
+            expectedAltitude: 34.0,
+            wifiBssid: "SSE-ECE-AP-F04",
+            roomNumber: "Room 401",
+            allowedRadiusMeters: 45,
+            qrSecretToken: "SLOTI-ECE-0401"
         }
     ],
 
