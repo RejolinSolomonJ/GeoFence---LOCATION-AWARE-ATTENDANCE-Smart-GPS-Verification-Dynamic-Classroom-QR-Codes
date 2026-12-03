@@ -150,17 +150,19 @@ const COLLEGE_CONFIG = {
         {
             slotId: "SLOT-I",
             slotLabel: "Slot I (04:30 PM - 05:30 PM)",
-            subjectCode: "EC8601",
-            subjectName: "VLSI & Embedded Systems",
-            classroomId: "ECE-F04-R01",
-            building: "ECE Block",
+            subjectCode: "EE8601",
+            subjectName: "Power Electronics & Drives",
+            classroomId: "EEE-F04-R04",
+            building: "EEE Block",
             floor: "4th Floor",
             floorNumber: 4,
             expectedAltitude: 34.0,
-            wifiBssid: "SSE-ECE-AP-F04",
-            roomNumber: "Room 401",
-            allowedRadiusMeters: 45,
-            qrSecretToken: "SLOTI-ECE-0401"
+            wifiBssid: "SSE-EEE-AP-F04",
+            roomNumber: "R04",
+            lat: 13.02669,
+            lng: 80.01602,
+            allowedRadiusMeters: 75,
+            qrSecretToken: "SLOTI-EEE-0404"
         }
     ],
 

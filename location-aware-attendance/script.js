@@ -117,17 +117,19 @@ const CONFIG = (typeof COLLEGE_CONFIG !== 'undefined') ? COLLEGE_CONFIG : {
         {
             slotId: "SLOT-I",
             slotLabel: "Slot I (04:30 PM - 05:30 PM)",
-            subjectCode: "EC8601",
-            subjectName: "VLSI & Embedded Systems",
-            classroomId: "ECE-F04-R01",
-            building: "ECE Block",
+            subjectCode: "EE8601",
+            subjectName: "Power Electronics & Drives",
+            classroomId: "EEE-F04-R04",
+            building: "EEE Block",
             floor: "4th Floor",
             floorNumber: 4,
             expectedAltitude: 34.0,
-            wifiBssid: "SSE-ECE-AP-F04",
-            roomNumber: "Room 401",
-            allowedRadiusMeters: 45,
-            qrSecretToken: "SLOTI-ECE-0401"
+            wifiBssid: "SSE-EEE-AP-F04",
+            roomNumber: "R04",
+            lat: 13.02669,
+            lng: 80.01602,
+            allowedRadiusMeters: 75,
+            qrSecretToken: "SLOTI-EEE-0404"
         }
     ],
     totalAcademicWorkingDays: 90
@@ -449,7 +451,7 @@ function handleStudentFloorChange(reset = true) {
     const floor = parseInt(DOM.studentCurrentFloorSelect.value, 10);
     const altitude = (20.0 + (floor * 3.5)).toFixed(1);
     const apName = (floor === 4)
-        ? 'SSE-ECE-AP-F04'
+        ? 'SSE-EEE-AP-F04'
         : `SSE-T16-AP-F${floor < 10 ? '0' + floor : floor}`;
 
     if (DOM.currentFloorBadge) DOM.currentFloorBadge.textContent = `${floor}th Floor`;
@@ -2074,21 +2076,36 @@ function initStudentSlotSelector() {
 
 function setStudentActiveSlot(slot) {
     activeSlot = slot;
+    const targetLat = slot.lat || CONFIG.collegeLat;
+    const targetLng = slot.lng || CONFIG.collegeLng;
+
     DOM.studentAssignedRoomBadge.textContent = slot.classroomId;
     DOM.studentSubjectName.textContent = slot.subjectName;
     DOM.metaBuilding.textContent = slot.building;
     DOM.metaFloor.textContent = slot.floor;
     DOM.metaRoom.textContent = slot.roomNumber;
     DOM.confRadiusDisplay.textContent = slot.allowedRadiusMeters;
+    if (DOM.dispCollegeCoords) DOM.dispCollegeCoords.textContent = `${targetLat.toFixed(5)}, ${targetLng.toFixed(5)}`;
     if (DOM.legendRadiusDisplay) DOM.legendRadiusDisplay.textContent = `${slot.allowedRadiusMeters}m Allowed Boundary`;
     if (DOM.dispTargetFloor) DOM.dispTargetFloor.textContent = `${slot.floor} (${slot.expectedAltitude || 55.0}m)`;
     if (DOM.floorSensorStatusText) DOM.floorSensorStatusText.textContent = `Multi-Story Positioning Active • ${slot.building}`;
 
     checkFloorMatchUI();
 
-    // Update map circle boundary
-    if (map && geofenceCircle) {
+    // Update map marker & geofence boundary for slot's building coordinates
+    if (map && towerMarker && geofenceCircle) {
+        const coords = [targetLat, targetLng];
+        towerMarker.setLatLng(coords);
+        towerMarker.bindPopup(`
+            <div style="font-size: 13px; text-align: center;">
+                <strong style="color: #b91c1c;">${slot.building}</strong><br>
+                <span>${CONFIG.collegeName}</span><br>
+                <span>Classroom: <strong>${slot.classroomId}</strong></span>
+            </div>
+        `);
+        geofenceCircle.setLatLng(coords);
         geofenceCircle.setRadius(slot.allowedRadiusMeters);
+        map.panTo(coords);
     }
 }
 
@@ -2221,15 +2238,17 @@ function onTowerGpsSuccess(position) {
     currentStudentCoords = { lat, lng, accuracy };
     DOM.dispStudentCoords.textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)} (±${Math.round(accuracy)}m)`;
 
-    // Calculate distance to Tower 16
-    const dist = calculateHaversineDistance(CONFIG.collegeLat, CONFIG.collegeLng, lat, lng);
+    // Calculate distance to active slot building (defaults to Tower 16 if slot has no custom coords)
+    const targetLat = activeSlot.lat || CONFIG.collegeLat;
+    const targetLng = activeSlot.lng || CONFIG.collegeLng;
+    const dist = calculateHaversineDistance(targetLat, targetLng, lat, lng);
     lastCalculatedDistance = dist;
     DOM.dispDistance.textContent = `${dist.toFixed(1)} meters`;
 
     updateMapStudentMarker(lat, lng, accuracy);
 
     if (dist <= activeSlot.allowedRadiusMeters) {
-        // Horizontal GPS Inside Tower 16
+        // Horizontal GPS Inside Target Building
         const studentFloor = DOM.studentCurrentFloorSelect ? parseInt(DOM.studentCurrentFloorSelect.value, 10) : 10;
         const targetFloor = activeSlot.floorNumber || 10;
 
@@ -2262,7 +2281,7 @@ function onTowerGpsSuccess(position) {
         }
 
         // Both Horizontal GPS AND Floor level match!
-        const buildingShort = activeSlot.building === 'ECE Block' ? 'ECE Block' : 'T16';
+        const buildingShort = activeSlot.building === 'Tower 16' ? 'T16' : activeSlot.building;
         isGpsVerified = true;
         DOM.dispVerificationBadge.textContent = `GPS & FL ${studentFloor} VERIFIED`;
         DOM.dispVerificationBadge.className = 'status-pill status-pill-verified';
@@ -2285,23 +2304,24 @@ function onTowerGpsSuccess(position) {
         showToast(`${activeSlot.building} GPS & Floor ${studentFloor} Verified!`, 'success');
 
     } else {
-        // Outside Tower 16
+        // Outside Target Building
+        const buildingShort = activeSlot.building === 'Tower 16' ? 'TOWER 16' : activeSlot.building.toUpperCase();
         isGpsVerified = false;
-        DOM.dispVerificationBadge.textContent = 'OUTSIDE TOWER 16';
+        DOM.dispVerificationBadge.textContent = `OUTSIDE ${buildingShort}`;
         DOM.dispVerificationBadge.className = 'status-pill status-pill-outside';
 
-        DOM.statLocationStatus.textContent = 'Outside Tower';
+        DOM.statLocationStatus.textContent = `Outside ${activeSlot.building}`;
         DOM.statLocationStatus.className = 'stat-value text-red';
         DOM.statDistanceNote.textContent = `${dist.toFixed(1)}m away (> ${activeSlot.allowedRadiusMeters}m)`;
 
         setAlert(
-            `Outside Allowed Tower 16 Boundary!`,
-            `You are ${dist.toFixed(1)}m away from ${activeSlot.building}. You must be physically inside Tower 16 (within ${activeSlot.allowedRadiusMeters}m) to scan attendance.`,
+            `Outside Allowed ${activeSlot.building} Boundary!`,
+            `You are ${dist.toFixed(1)}m away from ${activeSlot.building}. You must be physically inside ${activeSlot.building} (within ${activeSlot.allowedRadiusMeters}m) to scan attendance.`,
             'alert-danger'
         );
 
         DOM.openQrScannerBtn.disabled = true;
-        showToast('Outside Tower 16 boundary!', 'error');
+        showToast(`Outside ${activeSlot.building} boundary!`, 'error');
     }
 }
 
@@ -2637,7 +2657,10 @@ function clearAllStudentAttendance() {
 // 9. LEAFLET MAP
 // =============================================================================
 function initLeafletMap() {
-    const coords = [CONFIG.collegeLat, CONFIG.collegeLng];
+    const targetLat = (activeSlot && activeSlot.lat) ? activeSlot.lat : CONFIG.collegeLat;
+    const targetLng = (activeSlot && activeSlot.lng) ? activeSlot.lng : CONFIG.collegeLng;
+    const targetBuilding = (activeSlot && activeSlot.building) ? activeSlot.building : CONFIG.towerName;
+    const coords = [targetLat, targetLng];
     if (map) {
         map.invalidateSize();
         return;
@@ -2659,7 +2682,7 @@ function initLeafletMap() {
     towerMarker = L.marker(coords, { icon }).addTo(map);
     towerMarker.bindPopup(`
         <div style="font-size: 13px; text-align: center;">
-            <strong style="color: #b91c1c;">${CONFIG.towerName}</strong><br>
+            <strong style="color: #b91c1c;">${targetBuilding}</strong><br>
             <span>${CONFIG.collegeName}</span><br>
             <span>Classroom: <strong>${activeSlot.classroomId}</strong></span>
         </div>
